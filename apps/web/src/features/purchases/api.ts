@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   NuevoTipo,
+  TipoDeDescuento,
   PurchaseInvoicePaymentDto,
   PurchaseInvoiceUpsertDto,
   PurchaseReceiveDto,
@@ -38,8 +39,19 @@ export interface InvoiceLine {
    */
   isRefill: boolean | null;
   quantity: number;
-  /** Lo que PEDISTE por unidad. No se reescribe nunca: es el pedido. */
+  /**
+   * Lo que PEDISTE por unidad, NETO de descuento. No se reescribe nunca: es el
+   * pedido. Lo calcula el servidor cuando hay descuento.
+   */
   unitPrice: number;
+  /**
+   * DESCUENTO POR LÍNEA (shared 0.104.0): el precio de lista y el descuento,
+   * solo para mostrarlos. `null` (o ausente, en una respuesta vieja) = sin
+   * descuento. Con `PERCENT`, `discountValue` va en puntos (20 = 20 %).
+   */
+  listPrice?: number | null;
+  discountType?: TipoDeDescuento | null;
+  discountValue?: number | null;
   received: number;
   porRecibir: number;
   /**

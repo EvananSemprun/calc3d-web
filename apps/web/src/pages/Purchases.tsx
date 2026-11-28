@@ -4,7 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import {
   DIAS_PARA_ANULAR_SIN_CONFIRMAR,
   OPCIONES_DE_RECARGA,
+  PurchaseInvoiceLineSchema,
   anulacionNecesitaConfirmacion,
+  precioNetoConDescuento,
   codigoDeCompra,
   facturasAtrasadas,
   recargaDesdeValor,
@@ -13,6 +15,7 @@ import {
   type NuevoTipo,
   type SaldoAFavorDeProveedor,
   type SuggestedPurchaseLine,
+  type TipoDeDescuento,
 } from '@calc3d/shared';
 import { AlertTriangle, FileText, PackageCheck, Plus, Trash2, Undo2 } from 'lucide-react';
 import { Combobox } from '@/components/Combobox';
@@ -481,6 +484,18 @@ function FacturaCard({
                   <span className="text-muted-foreground">
                     {' '}
                     · {l.quantity} × {unitMoney(l.unitPrice)}
+                    {/* El precio de arriba es el NETO; de dónde sale se dice al
+                        lado, para que «$20» no parezca un error de una factura
+                        que dice «$25». */}
+                    {l.listPrice != null && l.discountType && l.discountValue != null && (
+                      <span className="ml-1 whitespace-nowrap text-xs">
+                        (lista {unitMoney(l.listPrice)} −{' '}
+                        {l.discountType === 'PERCENT'
+                          ? `${l.discountValue} %`
+                          : unitMoney(l.discountValue)}
+                        )
+                      </span>
+                    )}
                   </span>
                   {/* ⚠️ EL PRECIO QUE TE COBRARON, cuando no es el que pediste.
                       Cambia el total de la factura: sin decirlo, el número de
@@ -1053,6 +1068,13 @@ type Borrador = {
    */
   unitPrice: number | null;
   /**
+   * EL DESCUENTO por unidad, sobre `unitPrice` (que entonces es el precio de
+   * LISTA). `null` o 0 = sin descuento. El neto lo calcula el servidor; acá se
+   * muestra con la MISMA función (`precioNetoConDescuento`).
+   */
+  descuentoTipo: TipoDeDescuento;
+  descuento: number | null;
+  /**
    * RECARGA o CON CARRETE, como lo dice la factura.
    *
    * ⚠️ **Arranca VACÍO, y es la única oportunidad de ponerlo.** El gasto nace
@@ -1082,10 +1104,46 @@ const LINEA_VACIA: Borrador = {
   nuevoTipo: 'MATERIAL',
   quantity: 1,
   unitPrice: 0,
+  descuentoTipo: 'AMOUNT',
+  descuento: null,
   refill: '',
   marca: '',
   tipoFilamento: '',
   color: '',
+};
+
+/** ¿La línea lleva descuento? Vacío o 0 no es un descuento. */
+const conDescuento = (l: Borrador) => l.descuento != null && l.descuento !== 0;
+
+/**
+ * El NETO por unidad que se va a guardar. Es solo para MOSTRARLO: el que manda
+ * lo calcula el servidor con la misma función de shared.
+ */
+const netoDeBorrador = (l: Borrador): number | null => {
+  if (l.unitPrice == null) return null;
+  if (!conDescuento(l)) return l.unitPrice;
+  return precioNetoConDescuento(l.unitPrice, l.descuentoTipo, l.descuento ?? 0);
+};
+
+/**
+ * Qué está mal en el descuento, con el MISMO texto que daría el servidor.
+ *
+ * ⚠️ No se reescriben las reglas acá: se le pregunta al contrato
+ * (`PurchaseInvoiceLineSchema`) con una línea mínima. Con las reglas copiadas,
+ * el día que una cambie el botón dejaría guardar algo que el servidor rechaza.
+ */
+const problemaDeDescuento = (l: Borrador): string | null => {
+  if (!conDescuento(l) || l.unitPrice == null) return null;
+  const r = PurchaseInvoiceLineSchema.safeParse({
+    materialId: 'x',
+    quantity: 1,
+    listPrice: l.unitPrice,
+    discountType: l.descuentoTipo,
+    discountValue: l.descuento,
+  });
+  if (r.success) return null;
+  const delDescuento = r.error.issues.find((i) => i.path[0] === 'discountValue');
+  return (delDescuento ?? r.error.issues[0]).message;
 };
 
 /**
@@ -1101,6 +1159,8 @@ const borradoresDePropuesta = (lineas: SuggestedPurchaseLine[]): Borrador[] =>
     nuevoTipo: 'MATERIAL' as const,
     quantity: l.quantity,
     unitPrice: l.unitPrice,
+    descuentoTipo: 'AMOUNT' as const,
+    descuento: null,
     // La propuesta la arma el stock, no el proveedor: nadie dijo todavía si
     // va a venir con carrete. Y sus líneas son fichas del catálogo, que ya
     // tienen marca, tipo y color: estos campos no van.
@@ -1153,11 +1213,12 @@ function NuevaFactura({
   const cambiar = (i: number, cambio: Partial<Borrador>) =>
     setLineas((ls) => ls.map((l, n) => (n === i ? { ...l, ...cambio } : l)));
 
-  const total = lineas.reduce((s, l) => s + l.quantity * (l.unitPrice ?? 0), 0);
+  const total = lineas.reduce((s, l) => s + l.quantity * (netoDeBorrador(l) ?? 0), 0);
   const completa = (l: Borrador) =>
     l.quantity > 0 &&
     l.unitPrice != null &&
     l.unitPrice >= 0 &&
+    problemaDeDescuento(l) == null &&
     (l.tipo === 'nuevo' ? !!l.nombre.trim() : !!l.id) &&
     // ⚠️ El botón se apaga ANTES de que el servidor rechace: el contrato exige
     // el tipo para un filamento nuevo, y un 400 después de llenar nueve líneas
@@ -1190,8 +1251,12 @@ function NuevaFactura({
               }
             : {}),
           quantity: l.quantity,
-          // `sePuede` ya exigió que ninguna esté en blanco.
-          unitPrice: l.unitPrice ?? 0,
+          // `sePuede` ya exigió que ninguna esté en blanco. ⚠️ Con descuento
+          // viaja la LISTA y el descuento, NO un neto: el neto lo calcula el
+          // servidor y uno mandado desde acá se ignoraría igual.
+          ...(conDescuento(l)
+            ? { listPrice: l.unitPrice ?? 0, discountType: l.descuentoTipo, discountValue: l.descuento ?? 0 }
+            : { unitPrice: l.unitPrice ?? 0 }),
           isRefill: recargaDesdeValor(l.refill),
         })),
       },
@@ -1385,7 +1450,7 @@ function NuevaFactura({
                   />
                 </Field>
                 <Field
-                  label="Precio por unidad (USD)"
+                  label="Precio de lista por unidad (USD)"
                   required
                   hint={
                     l.unitPrice == null
@@ -1413,6 +1478,46 @@ function NuevaFactura({
                   />
                 </Field>
               </FieldGrid>
+              <FieldGrid min="11rem">
+                <Field label="Descuento en">
+                  <Select
+                    value={l.descuentoTipo}
+                    onChange={(e) => cambiar(i, { descuentoTipo: e.target.value as TipoDeDescuento })}
+                  >
+                    <option value="AMOUNT">$</option>
+                    <option value="PERCENT">%</option>
+                  </Select>
+                </Field>
+                <Field
+                  label="Descuento por unidad"
+                  hint={l.descuentoTipo === 'PERCENT' ? 'En %: 20 es 20 %.' : 'En USD, por unidad.'}
+                >
+                  {/* Vacío = sin descuento. Como el precio, no usa `NumberInput`:
+                      vacío y 0 dicen lo mismo acá, pero un negativo tiene que
+                      llegar a la validación y no recortarse en silencio. */}
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={l.descuento ?? ''}
+                    onChange={(e) => {
+                      const t = e.target.value;
+                      if (t.trim() === '') return cambiar(i, { descuento: null });
+                      const n = Number(t);
+                      if (!Number.isNaN(n)) cambiar(i, { descuento: n });
+                    }}
+                  />
+                </Field>
+              </FieldGrid>
+              {conDescuento(l) &&
+                (problemaDeDescuento(l) ? (
+                  <p className="text-xs text-destructive">{problemaDeDescuento(l)}</p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Neto: <strong className="tabular-nums">{money(netoDeBorrador(l) ?? 0)}</strong> por
+                    unidad. Es lo que cuesta y lo que entra al inventario.
+                  </p>
+                ))}
               {(l.tipo === 'material' || (l.tipo === 'nuevo' && l.nuevoTipo === 'MATERIAL')) && (
                 <Field
                   label="¿Recarga o con carrete?"

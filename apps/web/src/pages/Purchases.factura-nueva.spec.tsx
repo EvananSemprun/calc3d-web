@@ -98,7 +98,7 @@ const guardar = () => fireEvent.click(screen.getByRole('button', { name: /^Guard
 
 /** El input de precio por unidad (no es `NumberInput`: vacío tiene que seguir vacío). */
 const campoPrecio = () =>
-  screen.getByRole('spinbutton', { name: 'Precio por unidad (USD)' }) as HTMLInputElement;
+  screen.getByRole('spinbutton', { name: 'Precio de lista por unidad (USD)' }) as HTMLInputElement;
 
 /**
  * Escribe un valor NUEVO en un `Combobox`: abrir, tipear y tocar «Crear».
