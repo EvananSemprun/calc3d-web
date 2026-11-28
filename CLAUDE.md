@@ -3033,6 +3033,28 @@ gastos reales. La columna sigue en la base con lo ya cargado; nadie la lee.
   `findByText` encuentra dos y el test se cae por ambiguo.
 
 
+## Compras e insumos: nombre, precio unitario y Bs del abono (2026-11-28, fase 1 del plan `2026-11-28-compras-insumos-abonos`)
+
+- **`nombreDeLinea(l)`** (`features/purchases/api.ts`) es la ÚNICA definición del nombre de una línea
+  de factura: material, impresora, **insumo del catálogo (`componentName`)** o ficha nueva. Leía cinco
+  veces `materialName ?? printerName ?? nombreNuevo` y ninguna miraba `componentName`: la línea de un
+  insumo salía sin nombre. Una línea nueva de otro tipo se suma ahí, no en la pantalla.
+- ⚠️ **Precio POR UNIDAD ≠ dinero**: `useMoney().unitMoney` / `formatPrecioUnitario` (`lib/precio-unitario.ts`)
+  — hasta 4 decimales bajo $1 (mínimo 2), 2 desde $1. `unitPrice` es Decimal(12,4) y con `money()`
+  $0,0986 se veía $0,10. Va en todo precio unitario de Compras; **totales y saldos siguen con `money`**.
+  Es del panel a propósito (ningún otro repo lo necesita), no está en `shared`.
+- ⚠️ **Bs de un abono = `amountForeign`, JAMÁS USD × tasa** (`lib/linea-de-moneda.ts` +
+  `components/LineaDeMoneda.tsx`, usados en `Purchases` y `OrderDetail`): `Bs 14.116,32 a 1.432`, con el
+  nombre de la tasa en el `title`. El USD se recorta a 4 decimales: 9,86 × 1.432 = 14.119,52, no los
+  14.116,32 entregados. Sin `amountForeign` (USD o abono viejo) **no hay línea**. Los `Decimal` de
+  Encargos llegan como texto; la función acepta los dos.
+- Tests nuevos: `lib/precio-unitario.spec.ts`, `lib/linea-de-moneda.spec.ts` (puros) y los de cableado
+  `pages/Purchases.insumos.spec.tsx`, `Purchases.abono-en-bs.spec.tsx`, `OrderDetail.abono-en-bs.spec.tsx`.
+  ⚠️ Un spec de `Purchases` que abra «Deshacer recepción» necesita `ConfirmProvider` por fuera. Y un
+  `getByText(/\$0\.25/)` hay que escribirlo con `Edit`: pasarlo por un script de shell se come la barra.
+- ⚠️ Esta máquina tarda ~255 s la suite completa (antes 148) y de vez en cuando aparece
+  «Timeout terminating forks worker»: el test se reintenta y pasa; no es un fallo.
+
 ## Entorno
 - Windows / PowerShell: usar su sintaxis (`$env:VAR` no `$VAR`, `$null` no
   `/dev/null`, backtick para continuar línea). Rutas con backslash de Windows.

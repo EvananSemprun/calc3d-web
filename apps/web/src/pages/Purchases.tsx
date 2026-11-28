@@ -402,7 +402,7 @@ function FacturaCard({
                 </span>{' '}
                 <span className="text-muted-foreground">
                   Quedó para el {fecha(atraso.expectedAt)} y faltan {atraso.porRecibir}{' '}
-                  {atraso.porRecibir === 1 ? 'unidad' : 'unidades'}. Preguntá al proveedor
+                  {atraso.porRecibir === 1 ? 'unidad' : 'unidades'}. Pregunta al proveedor
                   antes de volver a encargar.
                 </span>
               </span>
