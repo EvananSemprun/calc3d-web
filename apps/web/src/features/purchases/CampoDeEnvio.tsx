@@ -62,7 +62,9 @@ export function CampoDeEnvio({
             <Select
               value={valor.moneda}
               disabled={!!bloqueado}
-              onChange={(e) => onChange({ moneda: e.target.value, monto: valor.monto })}
+              // ⚠️ Cambiar de moneda VACÍA el monto: 500 Bs no son 500 USD, y
+              // dejar el número quieto subía la factura sin que nadie lo tipeara.
+              onChange={(e) => onChange({ moneda: e.target.value, monto: null })}
             >
               <option value="">Dólares (USD)</option>
               {tasas.map((r) => (

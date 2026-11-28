@@ -15,6 +15,15 @@ import type { InvoiceLine } from './api';
 const CENTESIMO_DE_CENTAVO = 10000;
 const alCentesimo = (x: number) => Math.round(x * CENTESIMO_DE_CENTAVO) / CENTESIMO_DE_CENTAVO;
 
+/**
+ * CUÁNTO PUEDE ERRAR LA RESTA DEL ENVÍO. La parte por unidad viaja redondeada
+ * a 4 decimales y el precio de la entrega no (es su monto ÷ unidades), así que
+ * restarlos puede quedar hasta un centésimo de centavo corrido (3 a $7 con $10
+ * de envío: 10,33335 − 3,3333 = 7,0001). Medio milésimo cubre ese error con
+ * holgura y está muy por debajo de un centavo: ningún proveedor cobra $7,0004.
+ */
+const TOLERANCIA_DEL_ENVIO = 0.0005;
+
 export interface AvisoDePrecio {
   /** Te cobraron MÁS de lo que pediste. */
   masCaro: boolean;
@@ -76,7 +85,8 @@ export function preciosRealesDeLaLinea(l: InvoiceLine): PrecioRealDeEntrega[] {
   for (const r of l.recepciones) {
     if (r.quantity <= 0) continue;
     const precio = alCentesimo(r.unitPrice - envio);
-    if (precio === pedido) continue;
+    // ⚠️ Con tolerancia y no con `===`: ver `TOLERANCIA_DEL_ENVIO`.
+    if (Math.abs(precio - pedido) < TOLERANCIA_DEL_ENVIO) continue;
 
     const ya = porPrecio.get(precio);
     if (ya) ya.quantity += r.quantity;

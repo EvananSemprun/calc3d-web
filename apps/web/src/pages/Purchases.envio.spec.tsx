@@ -170,6 +170,26 @@ describe('Nueva factura: envío / otros cargos', () => {
     expect(cuerpo()).toMatchObject({ extraChargesCurrencyLabel: 'Binance / USDT', extraChargesForeign: 500 });
     expect(cuerpo()).not.toHaveProperty('extraCharges');
   });
+
+  /**
+   * ⚠️ 500 Bs NO son 500 USD (revisión de la fase 3, 2026-11-28). Cambiar la
+   * moneda dejaba el número quieto: escribías 500 en Bs, volvías a dólares y la
+   * factura subía $500 sin que nadie lo tipeara.
+   */
+  it('⚠️ cambiar la moneda del envío VACÍA el monto: 500 Bs no pasan a ser $500', async () => {
+    await nuevaDeDiez();
+    await screen.findByRole('combobox', { name: 'Moneda del envío' });
+    elegir('Moneda del envío', 'Binance / USDT (VES)');
+    escribir('Envío / otros cargos', '500');
+    elegir('Moneda del envío', 'Dólares (USD)');
+
+    expect(screen.getByRole('spinbutton', { name: 'Envío / otros cargos' })).toHaveValue(null);
+    expect(totalEnPantalla()).toContain('$10.00');
+    fireEvent.click(screen.getByRole('button', { name: /^Guardar/ }));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalled());
+    expect(cuerpo().extraCharges ?? null).toBeNull();
+    expect(cuerpo()).not.toHaveProperty('extraChargesForeign');
+  });
 });
 
 describe('Compras: el envío en la tarjeta', () => {

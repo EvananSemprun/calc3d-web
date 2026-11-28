@@ -156,3 +156,34 @@ describe('preciosRealesDeLaLinea — lo que la lista muestra DESPUÉS', () => {
     expect(preciosRealesDeLaLinea(l)).toEqual([]);
   });
 });
+
+/**
+ * ⚠️ EL ENVÍO QUE NO DA EXACTO (revisión de la fase 3, 2026-11-28). Una línea de
+ * 3 a $7 con $10 de envío: la parte por unidad es 3,3333… y viaja redondeada
+ * (3,3333), mientras que la entrega de 2 trae su precio sin redondear
+ * (20,6667 ÷ 2 = 10,33335). La resta daba 7,0001 y la lista decía «te cobraron
+ * otro precio» de una entrega que llegó a lo pactado.
+ */
+describe('preciosRealesDeLaLinea — con un envío que no reparte exacto', () => {
+  const conEnvio = (unitPrice: number) =>
+    linea({
+      quantity: 3,
+      unitPrice: 7,
+      cargoPorUnidad: 3.3333,
+      received: 2,
+      porRecibir: 1,
+      recepciones: [{ id: 'g1', date: '2026-11-28T00:00:00.000Z', quantity: 2, unitPrice }],
+    });
+
+  it('⚠️ 2 de 3 a $7 con $10 de envío → llegaron a lo pactado: no se marca', () => {
+    expect(preciosRealesDeLaLinea(conEnvio(10.33335))).toEqual([]);
+  });
+
+  it('hermano: si de verdad te cobraron $7,50 (+ el envío), se marca', () => {
+    // 2 × 7,50 + 6,6667 = 21,6667 → 10,83335 por unidad.
+    const r = preciosRealesDeLaLinea(conEnvio(10.83335));
+    expect(r).toHaveLength(1);
+    expect(r[0].quantity).toBe(2);
+    expect(r[0].unitPrice).toBeCloseTo(7.5, 3);
+  });
+});
