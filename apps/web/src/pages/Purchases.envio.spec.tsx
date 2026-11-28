@@ -212,6 +212,22 @@ describe('Compras: el envío en la tarjeta', () => {
     expect(within(t).getByText(/ya está en el total/)).toBeInTheDocument();
   });
 
+  it('el envío pagado en Bs se dice como un abono: «Bs 5.142,00 a 857», no «VES 5.142»', async () => {
+    montar([
+      factura({
+        extraCharges: 6,
+        extraChargesForeign: 5142,
+        extraChargesRate: 857,
+        extraChargesCurrencyCode: 'VES',
+        extraChargesCurrencyLabel: 'BCV Dólar',
+      }),
+    ]);
+    const t = await tarjeta();
+    const linea = within(t).getByText(/Envío \/ otros cargos/).textContent ?? '';
+    expect(linea).toContain('Bs 5.142,00 a 857');
+    expect(linea).not.toContain('VES');
+  });
+
   it('sin nada recibido se cambia por su propia puerta (PUT …/extra-charges)', async () => {
     montar([factura()]);
     const t = await tarjeta();

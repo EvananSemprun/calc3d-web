@@ -67,6 +67,14 @@ describe('filasDeLaUnion', () => {
     expect(textos).toContain('por unidad');
   });
 
+  it('la frase del precio concuerda en género: «los dos insumos juntos», «las dos fichas juntas»', () => {
+    const insumo = filasDeLaUnion(vistaDe(), 'insumo', money).map((f) => f.texto).join('\n');
+    const filamento = filasDeLaUnion(vistaDe(), 'material', money).map((f) => f.texto).join('\n');
+
+    expect(insumo).toContain('de los dos insumos juntos.');
+    expect(filamento).toContain('de las dos fichas juntas.');
+  });
+
   it('sin compra con cantidad dice que el precio se queda, no que cambia', () => {
     const textos = filasDeLaUnion(vistaDe({ precio: { antes: 0.5, despues: 0.5, deLaUltimaCompra: false } }), 'insumo', money)
       .map((f) => f.texto)

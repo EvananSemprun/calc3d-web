@@ -18,9 +18,11 @@ const CLAVES_A_REFRESCAR: Record<TipoDeFicha, string[]> = {
   insumo: ['components', 'expenses', 'purchase-invoices', 'store', 'store-products'],
 };
 
-const PALABRAS: Record<TipoDeFicha, { unidad: string; ficha: string }> = {
-  material: { unidad: 'rollo', ficha: 'ficha' },
-  insumo: { unidad: 'unidad', ficha: 'insumo' },
+// «Las dos … juntas» lleva el género: «fichas» es femenino e «insumos» masculino
+// (con el plural armado a mano decía «las dos insumos juntas»).
+const PALABRAS: Record<TipoDeFicha, { unidad: string; lasDos: string }> = {
+  material: { unidad: 'rollo', lasDos: 'las dos fichas juntas' },
+  insumo: { unidad: 'unidad', lasDos: 'los dos insumos juntos' },
 };
 
 
@@ -36,7 +38,7 @@ export function filasDeLaUnion(
   tipo: TipoDeFicha,
   money: (n: number) => string,
 ): { clave: string; texto: string }[] {
-  const { unidad, ficha } = PALABRAS[tipo];
+  const { unidad, lasDos } = PALABRAS[tipo];
   const destino = `«${vista.destino.name}»`;
   const filas: { clave: string; texto: string }[] = [
     {
@@ -65,7 +67,7 @@ export function filasDeLaUnion(
   filas.push({
     clave: 'precio',
     texto: vista.precio.deLaUltimaCompra
-      ? `El costo por ${unidad} de ${destino} queda en ${money(vista.precio.despues)} (hoy ${money(vista.precio.antes)}): es el de la última compra de las dos ${ficha}s juntas.`
+      ? `El costo por ${unidad} de ${destino} queda en ${money(vista.precio.despues)} (hoy ${money(vista.precio.antes)}): es el de la última compra de ${lasDos}.`
       : `El costo por ${unidad} de ${destino} se queda en ${money(vista.precio.antes)}: ninguna compra trae cantidad para recalcularlo.`,
   });
   // Insumos: además del costo por unidad, el precio del PAQUETE que queda. Un

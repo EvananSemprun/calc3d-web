@@ -1645,11 +1645,19 @@ function LineaDeEnvio({ factura: f, onEditar }: { factura: PurchaseInvoice; onEd
       {envio > 0 && (
         <span>
           Envío / otros cargos <strong className="tabular-nums">{money(envio)}</strong>
-          {f.extraChargesForeign != null && f.extraChargesRate != null && (
+          {/* Lo pagado en otra moneda se dice IGUAL que un abono («Bs 5.142,00 a 857»):
+              la misma pieza, o la tarjeta muestra el mismo hecho de dos formas. */}
+          {f.extraChargesForeign != null && (
             <span className="text-xs text-muted-foreground">
-              {' '}
-              · {f.extraChargesCurrencyCode ?? f.extraChargesCurrencyLabel}{' '}
-              {f.extraChargesForeign.toLocaleString('es-VE')} a {f.extraChargesRate.toLocaleString('es-VE')}
+              {' · '}
+              <LineaDeMoneda
+                abono={{
+                  amountForeign: f.extraChargesForeign,
+                  rate: f.extraChargesRate,
+                  currencyCode: f.extraChargesCurrencyCode,
+                  currencyLabel: f.extraChargesCurrencyLabel,
+                }}
+              />
             </span>
           )}
           <span className="text-xs text-muted-foreground"> · ya está en el total</span>
