@@ -12,6 +12,8 @@ export interface Payment {
   rate?: string | number | null;
   currencyCode?: string | null;
   currencyLabel?: string | null;
+  /** Lo que el cliente pagó en esa moneda, tal cual (el número del recibo). null = USD o anterior. */
+  amountForeign?: string | number | null;
 }
 
 export interface OrderClient {

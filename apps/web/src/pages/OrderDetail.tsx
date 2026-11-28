@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, Lock, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { saldoAFavorDelAbono, usdDesdeMoneda, type OrderLineDto } from '@calc3d/shared';
 import { api, apiErrorMessage } from '@/lib/api';
+import { LineaDeMoneda } from '@/components/LineaDeMoneda';
 import { useMoney } from '@/features/settings/useSettings';
 import { useDocRate, useExchangeRates } from '@/features/settings/useExchangeRates';
 import { useOrder, ORDER_STATUS_OPTIONS } from '@/features/orders/api';
@@ -298,11 +299,13 @@ export function OrderDetailPage() {
                   <div>
                     <div className="font-semibold tabular">
                       {money(p.amount)}
-                      {p.rate ? (
-                        <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
-                          ≈ {moneyAtRate(p.amount, Number(p.rate), p.currencyCode ?? 'VES')}
-                        </span>
-                      ) : null}
+                      {/* ⚠️ Lo que el cliente PAGÓ en Bs y la tasa, no USD × tasa: el
+                          USD se recorta a 4 decimales y recalcular da otra cifra.
+                          Sin `amountForeign` (USD o abono viejo) no hay línea. */}
+                      <LineaDeMoneda
+                        abono={p}
+                        className="ml-2 font-mono text-xs font-normal text-muted-foreground"
+                      />
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {formatStoredDay(p.date)}

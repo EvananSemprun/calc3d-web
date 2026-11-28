@@ -16,6 +16,7 @@ import {
 } from '@calc3d/shared';
 import { AlertTriangle, FileText, PackageCheck, Plus, Trash2, Undo2 } from 'lucide-react';
 import { Combobox } from '@/components/Combobox';
+import { LineaDeMoneda } from '@/components/LineaDeMoneda';
 import {
   Badge,
   Button,
@@ -605,6 +606,13 @@ function Abonos({ factura: f }: { factura: PurchaseInvoice }) {
           <span className={p.voidedAt ? 'tabular-nums line-through opacity-60' : 'tabular-nums'}>
             {money(p.amount)}
           </span>
+          {/* ⚠️ Lo que se pagó de verdad en Bs y la tasa, nunca USD × tasa. */}
+          <LineaDeMoneda
+            abono={p}
+            className={
+              p.voidedAt ? 'tabular-nums line-through opacity-60' : 'tabular-nums text-muted-foreground'
+            }
+          />
           <span className="text-muted-foreground">{fecha(p.date)}</span>
           {/* ⚠️ Un abono tomado del saldo NO salió de ninguna cuenta. Decir "la
               caja" ahí sería contar la misma plata dos veces en el renglón que
