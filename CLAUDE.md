@@ -3055,6 +3055,21 @@ gastos reales. La columna sigue en la base con lo ya cargado; nadie la lee.
 - ⚠️ Esta máquina tarda ~255 s la suite completa (antes 148) y de vez en cuando aparece
   «Timeout terminating forks worker»: el test se reintenta y pasa; no es un fallo.
 
+## Compras: descuento por línea y envío de la factura (2026-11-28, fase 3, shared 0.104.0 y 0.105.0)
+
+Las reglas y la plata viven en la API (ver `calc3d-api/CLAUDE.md`, «Descuento por línea y envío en las facturas de compra»); acá solo se carga y se dibuja.
+
+- **Descuento** (Nueva factura): el precio de la línea se llama ahora **«Precio de lista por unidad (USD)»** y al lado van «Descuento en» ($ / %) y «Descuento por unidad». Debajo, «Neto: $20,00 por unidad» con `precioNetoConDescuento` de shared; el total en vivo usa el neto.
+  - ⚠️ **Con descuento viaja `listPrice` + `discountType` + `discountValue`, SIN `unitPrice`**: el neto lo calcula el servidor (y uno mandado se ignoraría igual).
+  - ⚠️ **Las reglas no se copian**: `problemaDeDescuento` le pregunta a `PurchaseInvoiceLineSchema` con una línea mínima y muestra su mensaje (% > 100, descuento mayor que la lista). Guardar se apaga con eso.
+  - La tarjeta dice `1 × $20.00 (lista $25.00 − $5.00)` o `(lista $25.00 − 20 %)`. No hay pantalla de «corregir factura»: el plan pedía «Nueva factura y edición» y la edición no existe en el panel.
+- **Envío / otros cargos** (`features/purchases/CampoDeEnvio.tsx`): monto + «Moneda del envío» (USD o una tasa con nombre). En otra moneda viaja **lo pagado y el nombre de la tasa** (`envioADto`), nunca un USD; el USD que se ve es una estimación (`estimarUsd`). El total en vivo lo suma y dice «Incluye $X de envío».
+  - **Al cargar** va en el `POST`; **después** tiene su propia puerta: «Agregar envío» / «Cambiar envío» en la tarjeta (`EditarEnvio` → `useSetExtraCharges` → `PUT /purchase-invoices/:id/extra-charges`).
+  - ⚠️ **Con algo recibido el botón se apaga con `MENSAJE_ENVIO_CON_ALGO_RECIBIDO`** (shared), el mismo texto del 409 del servidor: el envío ya está repartido en lo que entró y un cargo nuevo va como gasto aparte.
+  - ⚠️ **Las recepciones traen el envío ADENTRO de su precio** (es el costo de lo que entró). `preciosRealesDeLaLinea` resta `cargoPorUnidad` antes de comparar con lo pedido; sin eso, toda entrega de una factura con envío salía como «te cobraron otro precio».
+  - El diálogo de Recibir dice «Encima va $0,60 por unidad del envío» y el monto de la compra con envío.
+- Tests: `pages/Purchases.descuento.spec.tsx` (8) y `pages/Purchases.envio.spec.tsx` (7). Mutaciones: mandar el neto en vez de la lista **1**, no dibujar el descuento en la tarjeta **2**, el total sin el neto **1**, dejar guardar con el descuento inválido **2**; no restar el envío al comparar precios **1**, el botón del envío habilitado con algo recibido **1**, mandar el USD junto al par en Bs **1**, no mandar el envío al cargar **2**, Recibir sin la parte del envío **1**.
+
 ## Entorno
 - Windows / PowerShell: usar su sintaxis (`$env:VAR` no `$VAR`, `$null` no
   `/dev/null`, backtick para continuar línea). Rutas con backslash de Windows.
