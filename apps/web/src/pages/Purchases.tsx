@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   DIAS_PARA_ANULAR_SIN_CONFIRMAR,
+  MENSAJE_ENVIO_CON_ALGO_RECIBIDO,
   OPCIONES_DE_RECARGA,
   PurchaseInvoiceLineSchema,
   anulacionNecesitaConfirmacion,
@@ -56,6 +57,7 @@ import {
   useDeleteInvoice,
   usePurchaseInvoices,
   useReceiveLine,
+  useSetExtraCharges,
   useUnreceiveLine,
   useVoidInvoice,
   useVoidInvoicePayment,
@@ -64,6 +66,13 @@ import {
 } from '@/features/purchases/api';
 import { avisoDePrecio, preciosRealesDeLaLinea } from '@/features/purchases/precio-real';
 import { avisoDeAbono } from '@/features/purchases/aviso-de-abono';
+import {
+  CampoDeEnvio,
+  SIN_ENVIO,
+  envioADto,
+  useUsdDelEnvio,
+  type ValorDeEnvio,
+} from '@/features/purchases/CampoDeEnvio';
 import { useExchangeRates } from '@/features/settings/useExchangeRates';
 import {
   FormularioDePago,
@@ -269,6 +278,7 @@ function FacturaCard({
   const borrar = useDeleteInvoice();
   const deshacer = useUnreceiveLine();
   const [abonando, setAbonando] = useState(false);
+  const [editandoEnvio, setEditandoEnvio] = useState(false);
   const [recibiendo, setRecibiendo] = useState<InvoiceLine | null>(null);
 
   const anulada = f.voidedAt != null;
@@ -448,6 +458,13 @@ function FacturaCard({
               </span>
             )}
           </div>
+
+          {/* EL ENVÍO / OTROS CARGOS: ya está DENTRO del total de arriba; se dice
+              aparte para que el total no parezca no cuadrar con las líneas. */}
+          {!anulada && (
+            <LineaDeEnvio factura={f} onEditar={() => setEditandoEnvio(true)} />
+          )}
+          {editandoEnvio && <EditarEnvio factura={f} onClose={() => setEditandoEnvio(false)} />}
 
           {/* ⚠️ **CUÁNTO TE DEBE ESTE PROVEEDOR**, de todas sus facturas, y la
               puerta para usarlo. Sin esto el saldo a favor existe en la base y
@@ -930,6 +947,8 @@ function Recibir({
   const [precio, setPrecio] = useState<number | null>(l.unitPrice);
   /** Lo que se va a cobrar de verdad: sin precio informado, el pedido. */
   const precioEfectivo = precio ?? l.unitPrice;
+  /** La parte del envío por unidad: el servidor la suma al monto de la compra. */
+  const envioPorUnidad = l.cargoPorUnidad ?? 0;
   const aviso = avisoDePrecio(l.unitPrice, precio, quantity);
   /**
    * ⚠️ Los gramos son del ROLLO: solo se preguntan si lo que nace es filamento.
@@ -986,7 +1005,11 @@ function Recibir({
           </Field>
           <Field
             label="¿A cuánto te lo cobraron? (USD)"
-            hint={`Pediste a ${unitMoney(l.unitPrice)} por unidad. Si llegó a ese precio, déjalo así.`}
+            hint={`Pediste a ${unitMoney(l.unitPrice)} por unidad. Si llegó a ese precio, déjalo así.${
+              envioPorUnidad > 0
+                ? ` Encima va ${unitMoney(envioPorUnidad)} por unidad del envío de la factura.`
+                : ''
+            }`}
           >
             {/* ⚠️ Acá NO va `NumberInput`: mapea el campo vacío a 0 y la entrega
                 quedaría registrada como regalada. Vacío = no informo nada. */}
@@ -1036,7 +1059,8 @@ function Recibir({
         )}
         <p className="rounded-lg border border-border/70 bg-background/30 p-2 text-xs text-muted-foreground">
           Entra al inventario como una compra de{' '}
-          <strong>{money(quantity * precioEfectivo)}</strong>. La plata ya se contó al abonar: el
+          <strong>{money(quantity * (precioEfectivo + envioPorUnidad))}</strong>
+          {envioPorUnidad > 0 && ' (con su parte del envío)'}. La plata ya se contó al abonar: el
           saldo de la Caja no se mueve.
         </p>
         <div className="flex justify-end gap-2 pt-1">
@@ -1202,6 +1226,8 @@ function NuevaFactura({
   const [expectedAt, setExpectedAt] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [reference, setReference] = useState('');
+  const [envio, setEnvio] = useState<ValorDeEnvio>(SIN_ENVIO);
+  const usdDelEnvio = useUsdDelEnvio(envio);
   const [lineas, setLineas] = useState<Borrador[]>(() =>
     propuesta?.length ? borradoresDePropuesta(propuesta) : [{ ...LINEA_VACIA }],
   );
@@ -1213,7 +1239,8 @@ function NuevaFactura({
   const cambiar = (i: number, cambio: Partial<Borrador>) =>
     setLineas((ls) => ls.map((l, n) => (n === i ? { ...l, ...cambio } : l)));
 
-  const total = lineas.reduce((s, l) => s + l.quantity * (netoDeBorrador(l) ?? 0), 0);
+  const total =
+    lineas.reduce((s, l) => s + l.quantity * (netoDeBorrador(l) ?? 0), 0) + usdDelEnvio;
   const completa = (l: Borrador) =>
     l.quantity > 0 &&
     l.unitPrice != null &&
@@ -1233,6 +1260,9 @@ function NuevaFactura({
         expectedAt: expectedAt || null,
         supplierId: supplierId || null,
         reference: reference.trim() || null,
+        // En otra moneda viaja lo pagado y el nombre de la tasa: el USD lo
+        // calcula el servidor.
+        ...envioADto(envio),
         lines: lineas.map((l) => ({
           materialId: l.tipo === 'material' ? l.id : null,
           printerId: l.tipo === 'printer' ? l.id : null,
@@ -1558,8 +1588,16 @@ function NuevaFactura({
           </Button>
         </div>
 
+        <CampoDeEnvio valor={envio} onChange={setEnvio} />
+
         <p className="rounded-lg border border-border/70 bg-background/30 p-2 text-sm">
           Total de la factura: <strong className="tabular-nums">{money(total)}</strong>
+          {usdDelEnvio > 0 && (
+            <span className="block text-xs text-muted-foreground">
+              Incluye {money(usdDelEnvio)} de envío
+              {envio.moneda !== '' && ' (estimado con la tasa de hoy)'}.
+            </span>
+          )}
           <span className="block text-xs text-muted-foreground">
             Cargarla no mueve la Caja. El saldo baja cuando abonas.
           </span>
@@ -1580,6 +1618,97 @@ function NuevaFactura({
           </Button>
           <Button variant="accent" onClick={guardar} disabled={crear.isPending || !sePuede}>
             {crear.isPending ? 'Guardando…' : 'Guardar'}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * EL ENVÍO DE UNA FACTURA en su tarjeta: cuánto es (y en qué moneda se pagó) y
+ * la puerta para fijarlo o cambiarlo.
+ *
+ * ⚠️ **Con algo ya recibido la puerta se APAGA con el MISMO texto del 409 del
+ * servidor** (`MENSAJE_ENVIO_CON_ALGO_RECIBIDO`, de shared): el envío ya está
+ * repartido en el costo de lo que entró, y un cargo nuevo va como gasto aparte.
+ */
+function LineaDeEnvio({ factura: f, onEditar }: { factura: PurchaseInvoice; onEditar: () => void }) {
+  const { money } = useMoney();
+  const recibido = f.lines.some((l) => l.received > 0);
+  const envio = f.extraCharges ?? 0;
+  // Sin envío y con algo recibido no hay nada que mostrar ni que hacer.
+  if (envio <= 0 && recibido) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {envio > 0 && (
+        <span>
+          Envío / otros cargos <strong className="tabular-nums">{money(envio)}</strong>
+          {f.extraChargesForeign != null && f.extraChargesRate != null && (
+            <span className="text-xs text-muted-foreground">
+              {' '}
+              · {f.extraChargesCurrencyCode ?? f.extraChargesCurrencyLabel}{' '}
+              {f.extraChargesForeign.toLocaleString('es-VE')} a {f.extraChargesRate.toLocaleString('es-VE')}
+            </span>
+          )}
+          <span className="text-xs text-muted-foreground"> · ya está en el total</span>
+        </span>
+      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={recibido}
+        title={recibido ? MENSAJE_ENVIO_CON_ALGO_RECIBIDO : undefined}
+        onClick={onEditar}
+      >
+        {envio > 0 ? 'Cambiar envío' : 'Agregar envío'}
+      </Button>
+      {recibido && <span className="text-xs text-muted-foreground">{MENSAJE_ENVIO_CON_ALGO_RECIBIDO}</span>}
+    </div>
+  );
+}
+
+/** Fijar, cambiar o quitar el envío de una factura sin nada recibido. */
+function EditarEnvio({ factura: f, onClose }: { factura: PurchaseInvoice; onClose: () => void }) {
+  const fijar = useSetExtraCharges();
+  const [valor, setValor] = useState<ValorDeEnvio>(() =>
+    f.extraChargesForeign != null && f.extraChargesCurrencyLabel
+      ? { moneda: f.extraChargesCurrencyLabel, monto: f.extraChargesForeign }
+      : { moneda: '', monto: f.extraCharges ?? null },
+  );
+  const recibido = f.lines.some((l) => l.received > 0);
+
+  const guardar = () =>
+    fijar.mutate(
+      { id: f.id, ...envioADto(valor) },
+      {
+        onSuccess: () => {
+          notify.success('Envío guardado');
+          onClose();
+        },
+        onError: (e) => notify.error(apiErrorMessage(e)),
+      },
+    );
+
+  return (
+    <Dialog open onOpenChange={(a) => !a && onClose()} title="Envío / otros cargos">
+      <div className="space-y-3">
+        <CampoDeEnvio
+          valor={valor}
+          onChange={setValor}
+          bloqueado={recibido ? MENSAJE_ENVIO_CON_ALGO_RECIBIDO : null}
+        />
+        <p className="text-xs text-muted-foreground">
+          Se suma al total y al saldo de la factura, y al recibir sube el costo por unidad de cada
+          línea según lo que vale. Déjalo vacío para quitarlo.
+        </p>
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="outline" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="accent" onClick={guardar} disabled={fijar.isPending || recibido}>
+            {fijar.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
         </div>
       </div>

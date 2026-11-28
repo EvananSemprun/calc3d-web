@@ -68,10 +68,14 @@ export interface PrecioRealDeEntrega {
 export function preciosRealesDeLaLinea(l: InvoiceLine): PrecioRealDeEntrega[] {
   const pedido = alCentesimo(l.unitPrice);
   const porPrecio = new Map<number, PrecioRealDeEntrega>();
+  // ⚠️ La recepción trae el ENVÍO adentro de su precio (es el costo de lo que
+  // entró). Lo que se compara acá es el precio del PROVEEDOR: sin restarlo, toda
+  // entrega de una factura con envío se leería como «te cobraron otro precio».
+  const envio = l.cargoPorUnidad ?? 0;
 
   for (const r of l.recepciones) {
     if (r.quantity <= 0) continue;
-    const precio = alCentesimo(r.unitPrice);
+    const precio = alCentesimo(r.unitPrice - envio);
     if (precio === pedido) continue;
 
     const ya = porPrecio.get(precio);

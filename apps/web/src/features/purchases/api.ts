@@ -4,6 +4,8 @@ import type {
   TipoDeDescuento,
   PurchaseInvoicePaymentDto,
   PurchaseInvoiceUpsertDto,
+  PurchaseInvoiceCreateDto,
+  PurchaseInvoiceExtraChargesDto,
   PurchaseReceiveDto,
 } from '@calc3d/shared';
 import { api } from '@/lib/api';
@@ -52,6 +54,12 @@ export interface InvoiceLine {
   listPrice?: number | null;
   discountType?: TipoDeDescuento | null;
   discountValue?: number | null;
+  /**
+   * LA PARTE DEL ENVÍO POR UNIDAD de esta línea (shared 0.105.0; 0 sin envío).
+   * ⚠️ Las recepciones ya la traen adentro de su precio: para comparar lo que te
+   * cobró el proveedor con lo que pediste hay que restarla.
+   */
+  cargoPorUnidad?: number;
   received: number;
   porRecibir: number;
   /**
@@ -119,6 +127,16 @@ export interface PurchaseInvoice {
   /** CUÁNDO SE CARGÓ (no la fecha del documento): de acá sale el plazo para anular. */
   createdAt: string | null;
   source: string;
+  /**
+   * ENVÍO / OTROS CARGOS (shared 0.105.0), ya CONTADO en `total`. El USD manda;
+   * en otra moneda viajan también lo pagado en ella y la tasa congelada.
+   * `null` (o ausente) = sin envío.
+   */
+  extraCharges?: number | null;
+  extraChargesForeign?: number | null;
+  extraChargesRate?: number | null;
+  extraChargesCurrencyCode?: string | null;
+  extraChargesCurrencyLabel?: string | null;
   lines: InvoiceLine[];
   payments: InvoicePayment[];
   total: number;
@@ -184,7 +202,16 @@ function useInvoiceMutation<T>(fn: (v: T) => Promise<unknown>) {
 }
 
 export const useCreateInvoice = () =>
-  useInvoiceMutation((dto: PurchaseInvoiceUpsertDto) => api.post('/purchase-invoices', dto));
+  useInvoiceMutation((dto: PurchaseInvoiceCreateDto) => api.post('/purchase-invoices', dto));
+
+/**
+ * Fijar o quitar el envío de una factura. Su propia puerta: corregir la factura
+ * no lo lleva, y con algo ya recibido el servidor responde 409.
+ */
+export const useSetExtraCharges = () =>
+  useInvoiceMutation(({ id, ...dto }: PurchaseInvoiceExtraChargesDto & { id: string }) =>
+    api.put(`/purchase-invoices/${id}/extra-charges`, dto),
+  );
 
 export const useUpdateInvoice = () =>
   useInvoiceMutation(({ id, ...dto }: PurchaseInvoiceUpsertDto & { id: string }) =>
