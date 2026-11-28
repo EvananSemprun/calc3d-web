@@ -3048,6 +3048,7 @@ gastos reales. La columna sigue en la base con lo ya cargado; nadie la lee.
   nombre de la tasa en el `title`. El USD se recorta a 4 decimales: 9,86 × 1.432 = 14.119,52, no los
   14.116,32 entregados. Sin `amountForeign` (USD o abono viejo) **no hay línea**. Los `Decimal` de
   Encargos llegan como texto; la función acepta los dos.
+  ⚠️ **El ENVÍO pagado en Bs usa la MISMA pieza** (`LineaDeEnvio`, 2026-11-28): decía «VES 5.142 a 857» al lado de abonos que decían «Bs 4,93 a 857». Test en `Purchases.envio.spec.tsx`.
 - Tests nuevos: `lib/precio-unitario.spec.ts`, `lib/linea-de-moneda.spec.ts` (puros) y los de cableado
   `pages/Purchases.insumos.spec.tsx`, `Purchases.abono-en-bs.spec.tsx`, `OrderDetail.abono-en-bs.spec.tsx`.
   ⚠️ Un spec de `Purchases` que abra «Deshacer recepción» necesita `ConfirmProvider` por fuera. Y un
