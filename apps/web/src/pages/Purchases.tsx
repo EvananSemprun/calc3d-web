@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   DIAS_PARA_ANULAR_SIN_CONFIRMAR,
@@ -67,6 +67,13 @@ import {
 import { avisoDePrecio, preciosRealesDeLaLinea } from '@/features/purchases/precio-real';
 import { avisoDeAbono } from '@/features/purchases/aviso-de-abono';
 import {
+  PARAM_VISTA,
+  clasificarFacturas,
+  vistaDesdeParam,
+  type Vista,
+} from '@/features/purchases/pestanas';
+import { PanelDeFacturas, PestanasDeFacturas } from '@/features/purchases/PestanasDeFacturas';
+import {
   CampoDeEnvio,
   SIN_ENVIO,
   envioADto,
@@ -96,6 +103,13 @@ const tonoPago = (p: PurchaseInvoice['status']['pago']) =>
 const tonoMercaderia = (m: PurchaseInvoice['status']['mercaderia']) =>
   m === 'RECIBIDA' ? 'success' : 'brand';
 
+/** Lo que dice cada pestaña cuando no tiene nada. */
+const VACIO_POR_VISTA: Record<Vista, string> = {
+  'por-pagar': 'No tienes facturas por pagar.',
+  pagadas: 'No tienes facturas pagadas.',
+  anuladas: 'No tienes facturas anuladas.',
+};
+
 /**
  * FACTURAS Y ENCARGOS DE COMPRA — filamento e impresoras.
  *
@@ -111,7 +125,7 @@ export function PurchasesPage() {
   // "Armar pedido con lo que falta" (Stock del mes) llega acá por el estado de
   // la navegación: la propuesta la calcula `suggestRestockLines` allá y esta
   // pantalla solo abre su diálogo ya cargado.
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   const propuesta = (state as { propuesta?: SuggestedPurchaseLine[] } | null)?.propuesta;
   useEffect(() => {
@@ -120,8 +134,33 @@ export function PurchasesPage() {
     // ⚠️ El estado se limpia en el acto: si quedara, recargar la página o
     // volver atrás reabriría el diálogo con una propuesta vieja —de un cierre
     // de stock que ya no es el último— y el dueño cargaría un pedido fantasma.
-    navigate(pathname, { replace: true, state: null });
-  }, [propuesta, pathname, navigate]);
+    // La búsqueda (`?vista=`) se conserva: limpiar el estado no cambia de pestaña.
+    navigate({ pathname, search }, { replace: true, state: null });
+  }, [propuesta, pathname, search, navigate]);
+
+  /**
+   * LA PESTAÑA vive en la URL (`?vista=pagadas`): el botón «atrás» funciona y el
+   * enlace se puede compartir. Por pagar es la de siempre y no ensucia la URL.
+   */
+  const [params, setParams] = useSearchParams();
+  const vista = vistaDesdeParam(params.get(PARAM_VISTA));
+  const elegirVista = (v: Vista) =>
+    setParams(
+      (prev) => {
+        const sig = new URLSearchParams(prev);
+        if (v === 'por-pagar') sig.delete(PARAM_VISTA);
+        else sig.set(PARAM_VISTA, v);
+        return sig;
+      },
+      { replace: true },
+    );
+  const porPestana = useMemo(() => clasificarFacturas(facturas), [facturas]);
+  const enVista =
+    vista === 'pagadas'
+      ? porPestana.pagadas
+      : vista === 'anuladas'
+        ? porPestana.anuladas
+        : porPestana.porPagar;
 
   const pendientePagar = facturas
     .filter((f) => !f.voidedAt)
@@ -233,17 +272,42 @@ export function PurchasesPage() {
           description="Carga un encargo cuando lo pidas: puedes abonarlo antes de que llegue, y meterlo al inventario cuando llegue."
         />
       ) : (
-        <ul className="space-y-3">
-          {facturas.map((f) => (
-            <FacturaCard
-              key={f.id}
-              factura={f}
-              atraso={atrasadas.get(f.id) ?? null}
-              saldo={f.supplier ? (saldos.get(f.supplier.id) ?? null) : null}
-              facturaPorId={porId}
-            />
-          ))}
-        </ul>
+        <div className="space-y-3">
+          <PestanasDeFacturas
+            activa={vista}
+            onCambiar={elegirVista}
+            pestanas={[
+              { vista: 'por-pagar', etiqueta: 'Por pagar', conteo: porPestana.porPagar.length },
+              {
+                vista: 'pagadas',
+                etiqueta: 'Pagadas',
+                conteo: porPestana.pagadas.length,
+                aviso:
+                  porPestana.pagadasSinLlegar > 0
+                    ? `${porPestana.pagadasSinLlegar} sin llegar`
+                    : undefined,
+              },
+              { vista: 'anuladas', etiqueta: 'Anuladas', conteo: porPestana.anuladas.length },
+            ]}
+          />
+          <PanelDeFacturas vista={vista}>
+            {enVista.length === 0 ? (
+              <EmptyState icon={FileText} description={VACIO_POR_VISTA[vista]} />
+            ) : (
+              <ul className="space-y-3">
+                {enVista.map((f) => (
+                  <FacturaCard
+                    key={f.id}
+                    factura={f}
+                    atraso={atrasadas.get(f.id) ?? null}
+                    saldo={f.supplier ? (saldos.get(f.supplier.id) ?? null) : null}
+                    facturaPorId={porId}
+                  />
+                ))}
+              </ul>
+            )}
+          </PanelDeFacturas>
+        </div>
       )}
 
       {creando && (

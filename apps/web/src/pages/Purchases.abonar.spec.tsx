@@ -173,7 +173,8 @@ const F_PAGA: PurchaseInvoice = {
   status: { pago: 'PAGADA', mercaderia: 'RECIBIDA' },
 };
 
-function montar() {
+/** `url` elige la pestaña: una factura ya paga vive en `?vista=pagadas`. */
+function montar(url = '/compras') {
   mocks.get.mockImplementation((url: string) => {
     if (url === '/purchase-invoices')
       return Promise.resolve({ data: [F_DESTINO, F_ORIGEN, F_PAGA] });
@@ -190,7 +191,7 @@ function montar() {
     // La pantalla lee el estado de la navegación (por ahí le llega la
     // propuesta de "Armar pedido con lo que falta") y navega para limpiarlo,
     // así que sin Router no monta.
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <QueryClientProvider client={qc}>
         <TooltipProvider>
           <PurchasesPage />
@@ -201,8 +202,8 @@ function montar() {
 }
 
 /** Abre el diálogo "Abonar" de la factura que diga esa referencia. */
-async function abrirAbonar(ref = 'FAC-0002') {
-  montar();
+async function abrirAbonar(ref = 'FAC-0002', url = '/compras') {
+  montar(url);
   const referencia = await screen.findByText(new RegExp(ref));
   const tarjeta = referencia.closest('li');
   if (!tarjeta) throw new Error('la tarjeta de la factura no se dibujó');
@@ -289,7 +290,7 @@ describe('Abonar: tomar del saldo a favor más de lo que la factura debe', () =>
     // disponible: el saldo entero salta a esta factura. Es el único camino en
     // el que el aviso aparece sin que nadie suba el monto a mano, y por eso
     // tiene su propia frase: "le faltan $0,00" se lee como un error.
-    await abrirAbonar('FAC-0003');
+    await abrirAbonar('FAC-0003', '/compras?vista=pagadas');
     tomarDelSaldo();
 
     expect(monto()).toHaveValue(15);

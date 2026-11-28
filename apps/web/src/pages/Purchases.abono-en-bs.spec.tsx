@@ -118,7 +118,8 @@ function montar() {
   });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MemoryRouter>
+    // La factura está pagada de más: vive en la pestaña Pagadas.
+    <MemoryRouter initialEntries={['/compras?vista=pagadas']}>
       <QueryClientProvider client={qc}>
         <TooltipProvider>
           <ConfirmProvider>
