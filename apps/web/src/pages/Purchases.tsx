@@ -45,6 +45,7 @@ import { useContacts } from '@/features/contacts/api';
 import {
   ETIQUETA_MERCADERIA,
   ETIQUETA_NUEVO,
+  nombreDeLinea,
   ETIQUETA_PAGO,
   useAddInvoicePayment,
   useCreateInvoice,
@@ -257,7 +258,7 @@ function FacturaCard({
   /** Para nombrar por su fecha la factura que presta el saldo. */
   facturaPorId: Map<string, PurchaseInvoice>;
 }) {
-  const { money } = useMoney();
+  const { money, unitMoney } = useMoney();
   const confirm = useConfirm();
   const anular = useVoidInvoice();
   const anularConAviso = useBorrarConAvisoDeConciliacion();
@@ -315,7 +316,7 @@ function FacturaCard({
    * teme al apretar.
    */
   const pedirDeshacer = async (l: InvoiceLine) => {
-    const queEs = l.materialName ?? l.printerName ?? l.nombreNuevo ?? 'esta línea';
+    const queEs = nombreDeLinea(l) ?? 'esta línea';
     const ok = await confirm({
       title: `¿Deshacer la recepción de ${queEs}?`,
       description:
@@ -464,17 +465,21 @@ function FacturaCard({
             {f.lines.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0">
-                  {l.materialName ?? l.printerName ?? l.nombreNuevo}
+                  {nombreDeLinea(l)}
                   {/* ⚠️ Decir QUÉ va a nacer: el nombre no alcanza, y era justo
                       la pregunta que la pantalla no hacía. */}
-                  {l.nombreNuevo && l.nuevoTipo && !l.materialName && !l.printerName && (
+                  {l.nombreNuevo &&
+                    l.nuevoTipo &&
+                    !l.materialName &&
+                    !l.printerName &&
+                    !l.componentName && (
                     <Badge variant="outline" className="ml-1.5">
                       {ETIQUETA_NUEVO[l.nuevoTipo]}
                     </Badge>
                   )}
                   <span className="text-muted-foreground">
                     {' '}
-                    · {l.quantity} × {money(l.unitPrice)}
+                    · {l.quantity} × {unitMoney(l.unitPrice)}
                   </span>
                   {/* ⚠️ EL PRECIO QUE TE COBRARON, cuando no es el que pediste.
                       Cambia el total de la factura: sin decirlo, el número de
@@ -486,7 +491,7 @@ function FacturaCard({
                       className="ml-1.5 whitespace-nowrap text-xs text-brand-yellow-ink"
                       title="El proveedor te cobró otro precio al entregar. El total de la factura usa este."
                     >
-                      · te cobraron {r.quantity} × {money(r.unitPrice)}
+                      · te cobraron {r.quantity} × {unitMoney(r.unitPrice)}
                     </span>
                   ))}
                 </span>
@@ -885,7 +890,7 @@ function Recibir({
   linea: InvoiceLine;
   onClose: () => void;
 }) {
-  const { money } = useMoney();
+  const { money, unitMoney } = useMoney();
   const recibir = useReceiveLine();
   const [quantity, setQuantity] = useState(l.porRecibir);
   const [date, setDate] = useState(hoyIso());
@@ -908,7 +913,7 @@ function Recibir({
    * Una impresora nace con el precio de la compra y nada más; sus horas de vida
    * y su consumo se corrigen desde el catálogo.
    */
-  const fichaNueva = l.materialId == null && l.printerId == null;
+  const fichaNueva = l.materialId == null && l.printerId == null && l.componentId == null;
   const nacerollo = fichaNueva && l.nuevoTipo === 'MATERIAL';
 
   const guardar = () =>
@@ -935,7 +940,7 @@ function Recibir({
     <Dialog open onOpenChange={(a) => !a && onClose()} title="Recibir mercadería">
       <div className="space-y-3">
         <p className="text-sm">
-          <strong>{l.materialName ?? l.printerName ?? l.nombreNuevo}</strong>
+          <strong>{nombreDeLinea(l)}</strong>
           {fichaNueva && l.nuevoTipo && (
             <Badge variant="outline" className="ml-1.5">
               {ETIQUETA_NUEVO[l.nuevoTipo]}
@@ -958,7 +963,7 @@ function Recibir({
           </Field>
           <Field
             label="¿A cuánto te lo cobraron? (USD)"
-            hint={`Pediste a ${money(l.unitPrice)} por unidad. Si llegó a ese precio, déjalo así.`}
+            hint={`Pediste a ${unitMoney(l.unitPrice)} por unidad. Si llegó a ese precio, déjalo así.`}
           >
             {/* ⚠️ Acá NO va `NumberInput`: mapea el campo vacío a 0 y la entrega
                 quedaría registrada como regalada. Vacío = no informo nada. */}
@@ -985,10 +990,10 @@ function Recibir({
           <p className="rounded-lg border border-brand-yellow/50 bg-brand-yellow/10 p-2 text-xs">
             <strong className="text-brand-yellow-ink">
               Te {aviso.masCaro ? 'cobraron más' : 'cobraron menos'} de lo que pediste:{' '}
-              {money(Math.abs(aviso.porUnidad))} {aviso.masCaro ? 'más' : 'menos'} por unidad.
+              {unitMoney(Math.abs(aviso.porUnidad))} {aviso.masCaro ? 'más' : 'menos'} por unidad.
             </strong>{' '}
             Esta entrega {aviso.masCaro ? 'suma' : 'resta'} {money(Math.abs(aviso.enEstaEntrega))} al
-            total de la factura. La línea sigue pidiendo a {money(l.unitPrice)}: lo que falta llegar
+            total de la factura. La línea sigue pidiendo a {unitMoney(l.unitPrice)}: lo que falta llegar
             se cuenta a ese precio.
           </p>
         )}

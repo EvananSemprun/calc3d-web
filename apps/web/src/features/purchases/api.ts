@@ -258,6 +258,17 @@ export const ETIQUETA_PAGO = {
   PAGADA_DE_MAS: 'Pagada de más',
 } as const;
 
+/**
+ * El nombre de lo que trae la línea, venga de donde venga: filamento,
+ * impresora, insumo del catálogo o una ficha que todavía no existe.
+ *
+ * ⚠️ Una sola definición. La pantalla lo leía en cinco lugares y los cinco
+ * ignoraban `componentName`: la línea de un insumo salía sin nombre.
+ */
+export const nombreDeLinea = (
+  l: Pick<InvoiceLine, 'materialName' | 'printerName' | 'componentName' | 'nombreNuevo'>,
+): string | null => l.materialName ?? l.printerName ?? l.componentName ?? l.nombreNuevo ?? null;
+
 /** Qué va a nacer al recibir una línea de "algo que todavía no tienes". */
 export const ETIQUETA_NUEVO: Record<NuevoTipo, string> = {
   MATERIAL: 'filamento nuevo',

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatMoney, formatPercent } from '@calc3d/shared';
 import { api } from '@/lib/api';
+import { formatPrecioUnitario } from '@/lib/precio-unitario';
 import { useExchangeRates } from './useExchangeRates';
 
 export interface Settings {
@@ -65,6 +66,8 @@ export function useMoney() {
     locale,
     rates,
     money: (n: number) => formatMoney(n, currency, locale),
+    /** Precio POR UNIDAD: hasta 4 decimales bajo $1 (ver `formatPrecioUnitario`). */
+    unitMoney: (n: number) => formatPrecioUnitario(n, currency, locale),
     percent: (f: number, digits = 1) => formatPercent(f, locale, digits),
     /** Monto en la moneda por defecto a tasa VIGENTE, o null si no hay tasa. */
     moneyAlt: defaultRate
