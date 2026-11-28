@@ -68,6 +68,15 @@ export function filasDeLaUnion(
       ? `El costo por ${unidad} de ${destino} queda en ${money(vista.precio.despues)} (hoy ${money(vista.precio.antes)}): es el de la última compra de las dos ${ficha}s juntas.`
       : `El costo por ${unidad} de ${destino} se queda en ${money(vista.precio.antes)}: ninguna compra trae cantidad para recalcularlo.`,
   });
+  // Insumos: además del costo por unidad, el precio del PAQUETE que queda. Un
+  // error de orden de magnitud ($9,84 contra $984) salta a la vista acá y no en
+  // un costo por unidad de cuatro decimales.
+  if (vista.paquete && vista.precio.deLaUltimaCompra) {
+    filas.push({
+      clave: 'paquete',
+      texto: `El paquete de ${vista.paquete.unidades} de ${destino} queda en ${money(vista.paquete.despues)} (hoy ${money(vista.paquete.antes)}).`,
+    });
+  }
   filas.push({
     clave: 'origen',
     texto: `«${vista.origen.name}» se borra. Unir NO se puede deshacer.`,

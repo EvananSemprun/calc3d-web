@@ -35,8 +35,17 @@ const vistaDe = (extra: Partial<UnionVista> = {}): UnionVista => ({
   conteos: 3,
   conteosQueSeSuman: 1,
   precio: { antes: 0.5, despues: 0.2908, deLaUltimaCompra: true },
+  paquete: null,
   ...extra,
 });
+
+/** El caso real de producción: el paquete de 100 de «Argolla llavero» que el dueño dejó en $9,86. */
+const vistaArgolla = (extra: Partial<UnionVista> = {}) =>
+  vistaDe({
+    precio: { antes: 0.0986, despues: 0.0984, deLaUltimaCompra: true },
+    paquete: { unidades: 100, antes: 9.86, despues: 9.84 },
+    ...extra,
+  });
 
 describe('filasDeLaUnion', () => {
   it('enumera TODO lo que se mueve, incluso lo que vale cero, y dice que no se deshace', () => {
@@ -65,6 +74,25 @@ describe('filasDeLaUnion', () => {
 
     expect(textos).toContain('se queda en $0.50');
     expect(textos).not.toContain('queda en $0.29');
+  });
+
+  it('insumos: dice también el precio del PAQUETE que queda, para que un $984 se vea antes de confirmar', () => {
+    const textos = filasDeLaUnion(vistaArgolla(), 'insumo', money).map((f) => f.texto).join('\n');
+
+    expect(textos).toContain('El paquete de 100 de «Argolla llavero» queda en $9.84 (hoy $9.86).');
+  });
+
+  it('sin compra que lo recalcule, no promete un paquete nuevo', () => {
+    const vista = vistaArgolla({
+      precio: { antes: 0.0986, despues: 0.0986, deLaUltimaCompra: false },
+      paquete: { unidades: 100, antes: 9.86, despues: 9.86 },
+    });
+
+    expect(filasDeLaUnion(vista, 'insumo', money).map((f) => f.clave)).not.toContain('paquete');
+  });
+
+  it('el filamento no tiene paquete', () => {
+    expect(filasDeLaUnion(vistaDe(), 'material', money).map((f) => f.clave)).not.toContain('paquete');
   });
 
   it('en insumos no hay conteos de rollos', () => {
@@ -155,6 +183,20 @@ describe('UnirFichaDialog', () => {
     expect(lista.textContent).not.toContain('conteo');
     fireEvent.click(screen.getByRole('button', { name: /Unir y borrar/ }));
     await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith('/components/m1/unir', { destinoId: 'm2' }));
+  });
+});
+
+describe('UnirFichaDialog — el paquete en la confirmación de insumos', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('la lista dibuja el precio del paquete que va a quedar', async () => {
+    montar(<UnirFichaDialog tipo="insumo" origen={{ id: 'm1', name: 'Argollas' }} onClose={() => {}} />, vistaArgolla());
+    await screen.findByRole('combobox', { name: 'Unir con' });
+    abrirDestinos();
+    fireEvent.click(await screen.findByRole('option', { name: /PLA Rojo \(dup\)/ }));
+
+    const lista = await screen.findByRole('list', { name: 'Lo que va a pasar' });
+    expect(lista.textContent).toMatch(/El paquete de 100 de «Argolla llavero» queda en \$\s?9[.,]84/);
   });
 });
 
