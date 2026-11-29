@@ -12,7 +12,9 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Field, Input, 
 import { OrderLinesEditor, EMPTY_ORDER_LINE } from '@/features/orders/OrderLinesEditor';
 import { AgregarDesdeProductos } from '@/features/orders/ElegirProducto';
 import { AvisoFichaCambiada } from '@/features/orders/AvisoFichaCambiada';
-import { aProductoParaEncargo, costosDeHoy } from '@/features/orders/producto-para-encargo';
+import { aProductoParaEncargo, costosDeHoy, descripcionDeLineaDto } from '@/features/orders/producto-para-encargo';
+import { BloqueDeCosto } from '@/features/orders/BloqueDeCosto';
+import { renglonesDeWhatsApp } from '@/features/orders/whatsapp';
 import {
   cambiosDeFichaEnEdicion,
   mantenerPrecios,
@@ -47,10 +49,13 @@ export function OrderDetailPage() {
   const [payOpen, setPayOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const confirm = useConfirm();
+  // Las fichas dan el tramo del mensaje de WhatsApp; sin ellas el mensaje sale sin esa frase.
+  const { data: fichas } = useStoreProducts();
+  const productosDeFicha = useMemo(() => fichas?.map(aProductoParaEncargo), [fichas]);
 
   const shareWhatsApp = () => {
     if (!order) return;
-    const items = order.lines.map((l) => `• ${l.quantity} ${l.unit ?? ''} ${l.description}`).join('\n');
+    const items = renglonesDeWhatsApp(order.lines, productosDeFicha, money).join('\n');
     const msg =
       `Hola ${order.client.name}, aquí el resumen de tu pedido #${order.code}:\n${items}\n\n` +
       `Total: ${money(order.total)}\nAbonado: ${money(order.paid)}\nSaldo: ${money(order.balance)}` +
@@ -255,6 +260,8 @@ export function OrderDetailPage() {
         </div>
       )}
 
+      <BloqueDeCosto lineas={order.lines} />
+
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         {/* Artículos */}
         <Card>
@@ -277,7 +284,7 @@ export function OrderDetailPage() {
               <tbody className="tabular">
                 {order.lines.map((l, i) => (
                   <tr key={i} className="border-b border-border/70 last:border-0">
-                    <td className="px-4 py-3">{l.description}</td>
+                    <td className="px-4 py-3">{descripcionDeLineaDto(l)}</td>
                     <td className="px-4 py-3 text-right">
                       {l.quantity} {l.unit ?? ''}
                     </td>
@@ -471,13 +478,17 @@ function EditLinesModal({
           currencyLabel={currencyLabel}
           productos={productos}
           costos={costos}
+          bloquearProductos={!productos}
           extra={productos && <AgregarDesdeProductos productos={productos} onAgregar={addFromProduct} />}
         />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button variant="accent" onClick={guardar}>
+          {!productos && lines.some((l) => l.productId) && (
+            <p className="mr-auto self-center text-xs text-muted-foreground">Cargando productos…</p>
+          )}
+          <Button variant="accent" onClick={guardar} disabled={!productos && lines.some((l) => l.productId)}>
             Guardar
           </Button>
         </div>

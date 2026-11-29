@@ -58,6 +58,7 @@ export function OrderLinesEditor({
   extra,
   productos,
   costos,
+  bloquearProductos = false,
 }: {
   lines: OrderLineDto[];
   onChange: (lines: OrderLineDto[]) => void;
@@ -73,6 +74,11 @@ export function OrderLinesEditor({
   productos?: ProductoParaEncargo[];
   /** Costo de HOY por unidad de cada ficha (`recost.costNow`), para el aviso de una línea nueva. */
   costos?: Record<string, number | null>;
+  /**
+   * Las líneas de PRODUCTO no se tocan (las sueltas sí). Es para la edición mientras las
+   * fichas cargan: sin ellas el editor no puede recalcular el precio y guardaría el viejo.
+   */
+  bloquearProductos?: boolean;
 }) {
   const { money, unitMoney, moneyInRate, rateByLabel } = useMoney();
   const [opcionesDe, setOpcionesDe] = useState<number | null>(null);
@@ -138,6 +144,7 @@ export function OrderLinesEditor({
         {lines.map((l, i) => {
           const subtotal = (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0);
           const n = i + 1;
+          const bloqueada = bloquearProductos && !!l.productId;
           return (
             <div
               key={i}
@@ -150,6 +157,7 @@ export function OrderLinesEditor({
                 <Input
                   placeholder="Descripción"
                   aria-label={`Descripción del artículo ${n}`}
+                  disabled={bloqueada}
                   value={l.description}
                   onChange={(e) => setLine(i, { description: e.target.value })}
                 />
@@ -160,6 +168,7 @@ export function OrderLinesEditor({
                 </span>
                 <NumberInput
                   aria-label={`Cantidad del artículo ${n}`}
+                  disabled={bloqueada}
                   value={l.quantity}
                   onChange={(v) => setLine(i, { quantity: v })}
                 />
@@ -171,6 +180,7 @@ export function OrderLinesEditor({
                 <NumberInput
                   step="0.01"
                   aria-label={`Precio unitario del artículo ${n}`}
+                  disabled={bloqueada}
                   value={l.unitPrice}
                   onChange={(v) => cambiarPrecio(i, v)}
                 />
@@ -189,6 +199,7 @@ export function OrderLinesEditor({
                   variant="ghost"
                   size="icon"
                   aria-label={`Quitar el artículo ${n}`}
+                  disabled={bloqueada}
                   onClick={() => removeLine(i)}
                 >
                   <Trash2 className="h-4 w-4 text-destructive" />
