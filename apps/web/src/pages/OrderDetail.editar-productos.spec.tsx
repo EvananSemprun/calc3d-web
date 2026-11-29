@@ -247,6 +247,24 @@ describe('Editar artículos de un encargo con productos (caso #60)', () => {
     expect(lineas[1].priceMode).toBe('ESPECIAL');
   });
 
+  it('una línea guardada ESPECIAL a 2,00 → «Usar el sugerido» → guarda 1,45 SUGERIDO sin «La ficha cambió de precio»', async () => {
+    // La línea no cobraba la ficha al abrir: pasarla al sugerido es decisión del dueño, no
+    // un cambio de la ficha. Avisar acá y «Mantener» desharía lo que acaba de elegir.
+    montar({
+      productos: [llaveros(1.45)],
+      lines: [lineaDe('Letra B'), lineaDe('Ficha de póker', { unitPrice: 2, priceMode: 'ESPECIAL' })],
+    });
+    const dialogo = await abrirEdicion();
+    fireEvent.click(within(dialogo).getByRole('button', { name: /Usar el sugerido/ }));
+    await waitFor(() => expect(precio(2)).toBe('1.45'));
+    guardar(dialogo);
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog', { name: /La ficha cambió de precio/ })).not.toBeInTheDocument();
+    const lineas = lineasDelPatch();
+    expect(lineas.map((l) => l.unitPrice)).toEqual([1.45, 1.45]);
+    expect(lineas.map((l) => l.priceMode)).toEqual(['SUGERIDO', 'SUGERIDO']);
+  });
+
   it('una línea agregada en la edición no tiene «antes»: no avisa por ella y nace sin unitCost', async () => {
     // Ficha cambiada, pero la única línea vieja es suelta: lo único de producto es nuevo.
     montar({ lines: [{ description: 'Caja', quantity: 1, unit: 'u', unitPrice: 3 }] });

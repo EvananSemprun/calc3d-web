@@ -64,4 +64,38 @@ describe('renglonesDeWhatsApp', () => {
     expect(r).toHaveLength(2);
     expect(r.join('\n')).not.toContain('precio al mayor');
   });
+
+  it('una línea SUGERIDO con precio viejo (no es el sugerido de hoy) no afirma «precio al mayor»', () => {
+    // 6 u caen en el tramo de 5 ($8), pero la línea quedó cobrando $9 de antes.
+    const r = renglonesDeWhatsApp([linea({ quantity: 6, unitPrice: 9 })], [ARBOL], money);
+    expect(r.join('\n')).not.toContain('precio al mayor');
+  });
+
+  it('el precio se compara a 4 decimales: 8.00001 cuenta como el sugerido', () => {
+    const r = renglonesDeWhatsApp([linea({ quantity: 6, unitPrice: 8.00001 })], [ARBOL], money);
+    expect(r.join('\n')).toContain('precio al mayor desde 5');
+  });
+
+  it('una SUGERIDO + una ESPECIAL del mismo producto: la frase cuenta SOLO las unidades a ese precio', () => {
+    const r = renglonesDeWhatsApp(
+      [linea(), linea({ priceMode: 'ESPECIAL', unitPrice: 7 })],
+      [ARBOL],
+      money,
+    );
+    const frases = r.filter((x) => x.includes('precio al mayor'));
+    expect(frases).toEqual([
+      '   ↳ Árbol de Navidad: 3 u a $8 c/u (precio al mayor desde 5, por llevar 6 en total) — ahorras $2 c/u',
+    ]);
+  });
+
+  it('dos precios distintos del mismo producto: una frase por precio, cada una con SUS unidades', () => {
+    const grande = linea({ options: [{ grupo: 'Tamaño', valor: 'Grande' }], unitPrice: 10, quantity: 2 });
+    const r = renglonesDeWhatsApp([linea({ quantity: 4 }), grande], [ARBOL], money);
+    const frases = r.filter((x) => x.includes('precio al mayor'));
+    expect(frases).toEqual([
+      '   ↳ Árbol de Navidad: 4 u a $8 c/u (precio al mayor desde 5, por llevar 6 en total) — ahorras $2 c/u',
+      '   ↳ Árbol de Navidad: 2 u a $10 c/u (precio al mayor desde 5, por llevar 6 en total) — ahorras $2 c/u',
+    ]);
+    expect(frases.some((x) => x.includes('6 u a'))).toBe(false);
+  });
 });
