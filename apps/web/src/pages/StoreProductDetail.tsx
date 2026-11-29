@@ -77,6 +77,10 @@ interface GrupoEdit {
   options: OpcionEdit[];
 }
 
+/** Columnas de «Precios por cantidad»: los encabezados y cada fila usan ESTA misma. */
+const GRILLA_DE_TRAMO =
+  'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-start gap-2';
+
 export function StoreProductDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -668,41 +672,57 @@ export function StoreProductDetailPage() {
                 Mayoreo: desde cierta cantidad, cuánto sale cada unidad. El descuento se calcula
                 solo.
               </p>
-              {tramos.map((t, i) => (
-                <div key={i} className="flex items-end gap-2">
-                  <Field label="Desde (cantidad)">
+              {/* Los encabezados van UNA vez, arriba, con la MISMA grilla que las
+                  filas (como `OrderLinesEditor`). Con una etiqueta por fila, la
+                  fila se desalineaba de dos maneras: el «% de descuento» debajo
+                  del precio lo subía con `items-end`, y en la columna angosta del
+                  escritorio «Precio por unidad» se partía en dos renglones y lo
+                  bajaba 8 px. Ahora un encabezado partido corre el bloque entero,
+                  no un input. El nombre accesible de cada input va en su
+                  `aria-label`. */}
+              {tramos.length > 0 && (
+                <div className={GRILLA_DE_TRAMO} aria-hidden="true">
+                  <span className="text-sm font-medium leading-5">Desde (cantidad)</span>
+                  <span className="text-sm font-medium leading-5">Precio por unidad</span>
+                  <span className="w-10" />
+                </div>
+              )}
+              {tramos.map((t, i) => {
+                const descuento = descuentoDelTramo(t);
+                return (
+                  <div key={i} className={GRILLA_DE_TRAMO} data-testid="tramo">
                     <NumberInput
+                      aria-label="Desde (cantidad)"
                       value={t.minQty}
                       onChange={(v) =>
                         setTramos((ts) => ts.map((x, xi) => (xi === i ? { ...x, minQty: v || 0 } : x)))
                       }
                     />
-                  </Field>
-                  <Field
-                    label="Precio por unidad"
-                    hint={descuentoDelTramo(t) ?? undefined}
-                  >
-                    <NumberInput
-                      value={t.unitPriceUsd}
-                      min={0}
-                      step={0.05}
-                      onChange={(v) =>
-                        setTramos((ts) =>
-                          ts.map((x, xi) => (xi === i ? { ...x, unitPriceUsd: v || 0 } : x)),
-                        )
-                      }
-                    />
-                  </Field>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label="Quitar tramo"
-                    onClick={() => setTramos((ts) => ts.filter((_, xi) => xi !== i))}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
+                    <div className="space-y-1.5">
+                      <NumberInput
+                        aria-label="Precio por unidad"
+                        value={t.unitPriceUsd}
+                        min={0}
+                        step={0.05}
+                        onChange={(v) =>
+                          setTramos((ts) =>
+                            ts.map((x, xi) => (xi === i ? { ...x, unitPriceUsd: v || 0 } : x)),
+                          )
+                        }
+                      />
+                      {descuento && <p className="text-xs text-muted-foreground">{descuento}</p>}
+                    </div>
+                    <Button
+                      variant="outline"
+                      className="h-10 w-10 p-0"
+                      aria-label="Quitar tramo"
+                      onClick={() => setTramos((ts) => ts.filter((_, xi) => xi !== i))}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                );
+              })}
               <Button
                 variant="outline"
                 size="sm"
