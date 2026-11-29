@@ -1959,6 +1959,30 @@ El campo pedía un **%** y lo cortaba a enteros con `Math.round(t.discountPct *
 - No deja guardar un tramo **sin precio** ni uno que **suba** el precio de lista.
 - Tests: `StoreProductDetail.tramos.spec.tsx`.
 
+#### Texto de promoción (2026-11-29, shared 0.108.0)
+
+Cada ficha guarda un texto para mandar por WhatsApp (`promoText`, **privado**: la
+API pública no lo devuelve) con datos que se rellenan al copiar: `{nombre}`,
+`{precio}`, `{tramos}`, `{enlace}`. La regla vive en `shared`
+(`rellenarTextoPromo` / `avisosDeTextoPromo`); acá no se rellena nada a mano.
+
+- **Ficha** (`features/store/TextoPromo.tsx`, bajo «Descripción»): el texto
+  BASE se guarda con la ficha (vacío → `null`), botones que insertan cada dato
+  en el cursor, avisos en **ámbar y en píldora** (no frenan) y una **vista
+  previa editable** con «Copiar». ⚠️ Lo retocado en la vista previa **NO se
+  guarda** y vuelve a rellenarse si cambia la base (el retoque se ata a la base
+  de la que salió, sin efecto). La vista previa usa los valores del formulario
+  al vuelo (nombre, precio, tramos, slug derivado).
+- **Tarjeta de Tienda**: botón «Copiar texto» solo si hay texto, **hermano del
+  `Link`** (dentro, tocarlo abriría la ficha), siempre visible en móvil como
+  `ReorderControls`. Copia con `copiarTextoPromo` (`features/store/copiar-texto-promo.ts`):
+  `navigator.clipboard.writeText` + «Texto copiado» / «No se pudo copiar el texto».
+- `{enlace}` = `URL_DE_LA_TIENDA` (`lib/tienda.ts`): `VITE_STORE_URL` opcional,
+  por defecto `https://bananolab-3d.com`.
+- Tests: `Store.copiar-promo.spec.tsx` (3) y `StoreProductDetail.promo.spec.tsx` (7).
+  Por mutación, meter el botón dentro del `Link` compila y tumba el de «no abre
+  la ficha».
+
 ### Bandeja de la tienda (`pages/StoreRequests.tsx`, `features/store/requests-api.ts`)
 - Los pedidos y consultas que llegan de la tienda pública **NO entran a Pedidos**:
   caen en `/store/requests`. Cualquiera con la dirección de la tienda puede

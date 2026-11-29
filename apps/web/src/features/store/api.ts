@@ -89,6 +89,11 @@ export interface StoreProduct {
   costAtPublish: string | null;
   images: StoreImage[];
   optionGroups: StoreOptionGroup[];
+  /**
+   * Texto para promocionar la ficha por WhatsApp, con datos (`{precio}`…) que se
+   * rellenan al copiar. PRIVADO: no sale por la API pública.
+   */
+  promoText?: string | null;
   createdAt: string;
   updatedAt: string;
   /**

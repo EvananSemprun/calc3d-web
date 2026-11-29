@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ImageOff, Plus, Store as StoreIcon, Tags, Zap } from 'lucide-react';
+import { AlertTriangle, Copy, ImageOff, Plus, Store as StoreIcon, Tags, Zap } from 'lucide-react';
 import { arbolDeCategorias, descendientesDe, etiquetaDeHija } from '@calc3d/shared';
 import { useMoney } from '@/features/settings/useSettings';
 import { useUsdt } from '@/features/settings/useUsdt';
@@ -17,6 +17,7 @@ import {
 } from '@/features/store/api';
 import { FlashSaleDialog } from '@/features/store/FlashSaleDialog';
 import { ReorderControls } from '@/features/store/ReorderControls';
+import { copiarTextoPromo } from '@/features/store/copiar-texto-promo';
 import { StoreCategoriesModal } from '@/features/store/StoreCategoriesModal';
 import {
   Badge,
@@ -311,6 +312,19 @@ function StoreCard({
           </CardContent>
         </Card>
       </Link>
+      {product.promoText?.trim() && (
+        // HERMANO del enlace, no hijo: dentro, tocarlo abriría la ficha además de copiar
+        // (y un <button> dentro de un <a> no es HTML válido). Siempre visible en móvil.
+        <button
+          type="button"
+          className="absolute right-2 top-2 inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background/90 px-2 text-xs font-medium text-muted-foreground opacity-100 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100"
+          aria-label={`Copiar el texto de promoción de ${product.name}`}
+          title="Copiar el texto de promoción, con el precio de hoy"
+          onClick={() => copiarTextoPromo(product)}
+        >
+          <Copy className="h-3.5 w-3.5" /> Copiar texto
+        </button>
+      )}
       {orden && (
         <ReorderControls
           // En móvil no hay hover: si dependieran de él, serían invisibles justo en el

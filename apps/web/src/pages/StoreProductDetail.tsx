@@ -31,6 +31,7 @@ import {
 } from '@/features/store/api';
 import { StoreCategoriesModal } from '@/features/store/StoreCategoriesModal';
 import { ReorderControls } from '@/features/store/ReorderControls';
+import { TextoPromo } from '@/features/store/TextoPromo';
 import {
   Badge,
   Button,
@@ -116,6 +117,7 @@ export function StoreProductDetailPage() {
     material: '',
     badge: '',
     custom: false,
+    promoText: '',
   });
   const [grupos, setGrupos] = useState<GrupoEdit[]>([]);
   const [specs, setSpecs] = useState<{ label: string; value: string }[]>([]);
@@ -142,6 +144,7 @@ export function StoreProductDetailPage() {
       material: product.material ?? '',
       badge: product.badge ?? '',
       custom: product.custom,
+      promoText: product.promoText ?? '',
     });
     setSpecs(product.specs ?? []);
     // Un tramo guardado como % se traduce a su precio AL ABRIR. El número cobrado no
@@ -248,6 +251,8 @@ export function StoreProductDetailPage() {
         material: form.material.trim() || null,
         badge: form.badge.trim() || null,
         custom: form.custom,
+        // Se guarda tal cual (los saltos de línea cuentan en WhatsApp); vacío = sin texto.
+        promoText: form.promoText.trim() ? form.promoText : null,
         // Las filas a medio llenar no se guardan: el diseño las mostraría vacías.
         specs: specs.filter((e) => e.label.trim() && e.value.trim()),
         optionGroups: grupos
@@ -458,6 +463,19 @@ export function StoreProductDetailPage() {
                   onChange={(e) => set('description', e.target.value)}
                 />
               </Field>
+              <TextoPromo
+                value={form.promoText}
+                onChange={(t) => set('promoText', t)}
+                producto={{
+                  name: form.name,
+                  slug: slugPrevio,
+                  priceUsd: form.priceUsd,
+                  visible: form.visible,
+                  minQty: form.minQty,
+                  // Los tramos del editor, al vuelo: el texto muestra lo que se va a guardar.
+                  priceTiers: tramos.filter((t) => t.minQty > 0 && t.unitPriceUsd > 0),
+                }}
+              />
               <FieldGrid>
                 <Field label="Material" hint="No se le muestra al cliente: solo viaja en los datos que lee Google. No hace falta nombrarlo en el Resumen.">
                   <Input
