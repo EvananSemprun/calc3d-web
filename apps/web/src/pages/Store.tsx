@@ -314,10 +314,13 @@ function StoreCard({
       </Link>
       {product.promoText?.trim() && (
         // HERMANO del enlace, no hijo: dentro, tocarlo abriría la ficha además de copiar
-        // (y un <button> dentro de un <a> no es HTML válido). Siempre visible en móvil.
+        // (y un <button> dentro de un <a> no es HTML válido). SIEMPRE visible, sin hover:
+        // copiar desde acá es la acción repetida que pidió el dueño, y `sm:` mide el ancho,
+        // no si hay mouse (en una tableta táctil quedaba invisible). Va arriba a la DERECHA
+        // para no chocar con las insignias de la izquierda.
         <button
           type="button"
-          className="absolute right-2 top-2 inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background/90 px-2 text-xs font-medium text-muted-foreground opacity-100 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100"
+          className="absolute right-2 top-2 inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background/90 px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           aria-label={`Copiar el texto de promoción de ${product.name}`}
           title="Copiar el texto de promoción, con el precio de hoy"
           onClick={() => copiarTextoPromo(product)}

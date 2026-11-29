@@ -102,6 +102,27 @@ describe('StoreProductDetail — texto de promoción', () => {
     expect(base().value).toBe('A{precio} B');
   });
 
+  it('un dato que no entra en los 2000 caracteres NO se inserta, y lo dice', async () => {
+    await montar();
+    // 1993 + «{precio}» (8) = 2001: pasa el tope por uno.
+    const pasado = 'x'.repeat(1993);
+    fireEvent.change(base(), { target: { value: pasado } });
+    base().setSelectionRange(1993, 1993);
+    fireEvent.click(screen.getByRole('button', { name: '{precio}' }));
+    expect(base().value).toBe(pasado);
+    expect(screen.getByText(/Ese dato no entra/)).toBeTruthy();
+  });
+
+  it('un dato que deja el texto justo en 2000 SÍ se inserta', async () => {
+    await montar();
+    const justo = 'x'.repeat(1992);
+    fireEvent.change(base(), { target: { value: justo } });
+    base().setSelectionRange(1992, 1992);
+    fireEvent.click(screen.getByRole('button', { name: '{precio}' }));
+    expect(base().value).toBe(justo + '{precio}');
+    expect(screen.queryByText(/Ese dato no entra/)).toBeNull();
+  });
+
   it('un dato desconocido avisa en ámbar (no bloquea)', async () => {
     await montar();
     fireEvent.change(base(), { target: { value: 'a {precios}' } });

@@ -38,6 +38,9 @@ export function TextoPromo({
   // El retoque se ata al texto base del que salió: si la base cambia, deja de valer
   // solo, sin un efecto que lo limpie.
   const [retoque, setRetoque] = useState<{ base: string; texto: string } | null>(null);
+  // `maxLength` solo frena el TECLEO: un dato insertado podía pasar el tope y el
+  // servidor rechazaría el guardado. Si no entra, no se inserta y se dice por qué.
+  const [noEntra, setNoEntra] = useState(false);
 
   const rellenado = rellenarTextoPromo(value, producto, URL_DE_LA_TIENDA);
   const vistaPrevia = retoque && retoque.base === value ? retoque.texto : rellenado;
@@ -48,6 +51,12 @@ export function TextoPromo({
     const marca = `{${dato}}`;
     const desde = el?.selectionStart ?? value.length;
     const hasta = el?.selectionEnd ?? value.length;
+    const nuevo = value.slice(0, desde) + marca + value.slice(hasta);
+    if (nuevo.length > MAXIMO) {
+      setNoEntra(true);
+      return;
+    }
+    setNoEntra(false);
     onChange(value.slice(0, desde) + marca + value.slice(hasta));
     const cursor = desde + marca.length;
     requestAnimationFrame(() => {
@@ -67,7 +76,10 @@ export function TextoPromo({
           maxLength={MAXIMO}
           placeholder="🔑 {nombre} a {precio} · al mayor: {tramos} · {enlace}"
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setNoEntra(false);
+            onChange(e.target.value);
+          }}
         />
       </Field>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -86,13 +98,19 @@ export function TextoPromo({
           </Button>
         ))}
       </div>
+      {noEntra && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Ese dato no entra: el texto llegaría a más de {MAXIMO} caracteres. Acorta el texto
+          para agregarlo.
+        </p>
+      )}
       {avisos.length > 0 && (
         // Ámbar y en píldora: no frena el guardado, y el oro de marca de la ficha
         // está cerca (el color solo no los distingue).
         <ul className="space-y-1.5">
-          {avisos.map((a) => (
+          {avisos.map((a, i) => (
             <li
-              key={a}
+              key={`${i}-${a}`}
               className="rounded-md border border-warning/50 bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning"
             >
               {a}

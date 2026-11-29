@@ -77,9 +77,11 @@ describe('Tienda — copiar el texto de promoción desde la tarjeta', () => {
   it('copia el texto RELLENADO (precio y enlace), avisa y no abre la ficha', async () => {
     mocks.writeText.mockResolvedValue(undefined);
     await montar();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Copiar el texto de promoción de Llavero' }),
-    );
+    const boton = screen.getByRole('button', { name: 'Copiar el texto de promoción de Llavero' });
+    // SIEMPRE visible: sin clases que lo escondan hasta el hover (en una tableta táctil
+    // `sm:` es un ancho, no un mouse). jsdom no aplica CSS: se mira la clase.
+    expect(boton.className).not.toMatch(/opacity-0/);
+    fireEvent.click(boton);
     await waitFor(() =>
       expect(mocks.writeText).toHaveBeenCalledWith(
         '🔑 Llavero a $2,50 · https://bananolab-3d.com/producto/llavero',

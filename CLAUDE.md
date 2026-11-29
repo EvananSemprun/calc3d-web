@@ -1974,12 +1974,16 @@ API pública no lo devuelve) con datos que se rellenan al copiar: `{nombre}`,
   de la que salió, sin efecto). La vista previa usa los valores del formulario
   al vuelo (nombre, precio, tramos, slug derivado).
 - **Tarjeta de Tienda**: botón «Copiar texto» solo si hay texto, **hermano del
-  `Link`** (dentro, tocarlo abriría la ficha), siempre visible en móvil como
-  `ReorderControls`. Copia con `copiarTextoPromo` (`features/store/copiar-texto-promo.ts`):
+  `Link`** (dentro, tocarlo abriría la ficha), **SIEMPRE visible, también en
+  escritorio** (a diferencia de `ReorderControls`): es la acción repetida que pidió
+  el dueño, y `sm:` mide el ancho, no si hay mouse — en una tableta táctil quedaba
+  invisible. Arriba a la derecha, lejos de las insignias de la izquierda. Copia con `copiarTextoPromo` (`features/store/copiar-texto-promo.ts`):
   `navigator.clipboard.writeText` + «Texto copiado» / «No se pudo copiar el texto».
 - `{enlace}` = `URL_DE_LA_TIENDA` (`lib/tienda.ts`): `VITE_STORE_URL` opcional,
   por defecto `https://bananolab-3d.com`.
-- Tests: `Store.copiar-promo.spec.tsx` (3) y `StoreProductDetail.promo.spec.tsx` (7).
+- ⚠️ `maxLength` solo frena el TECLEO: un dato insertado con los botones podía pasar
+  los 2000 y el guardado fallaba. Si no entra, no se inserta y se avisa.
+- Tests: `Store.copiar-promo.spec.tsx` (3) y `StoreProductDetail.promo.spec.tsx` (9).
   Por mutación, meter el botón dentro del `Link` compila y tumba el de «no abre
   la ficha».
 
