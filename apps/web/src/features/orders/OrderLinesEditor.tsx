@@ -1,8 +1,17 @@
-import type { ReactNode } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { orderTotal, type OrderLineDto } from '@calc3d/shared';
-import { Button, Input, NumberInput } from '@/components/ui';
-import { useMoney } from '@/features/settings/useSettings';
+import { useState, type ReactNode } from 'react';
+import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import {
+  diasDeProduccion,
+  orderTotal,
+  type OrderLineDto,
+  type PrecioDeLineaDeEncargo,
+  type ProductoParaEncargo,
+} from '@calc3d/shared';
+import { Badge, Button, Input, NumberInput } from '@/components/ui';
+import { useMoney, useSettings } from '@/features/settings/useSettings';
+import { useUsdt } from '@/features/settings/useUsdt';
+import { ElegirProducto, gruposObligatoriosSinElegir } from './ElegirProducto';
+import { aLineaDelMotor, descripcionDeLineaDto, preciosDeLineas } from './producto-para-encargo';
 
 /** Línea nueva en blanco (la unidad por defecto del pedido es la pieza). */
 export const EMPTY_ORDER_LINE: OrderLineDto = {
@@ -11,6 +20,9 @@ export const EMPTY_ORDER_LINE: OrderLineDto = {
   unit: 'u',
   unitPrice: 0,
 };
+
+/** Compara precios a 4 decimales, la precisión del motor: 1,7 y 1,70000001 son el mismo. */
+const mismoPrecio = (a: number, b: number) => Math.round(a * 10000) === Math.round(b * 10000);
 
 /**
  * EDITOR DE ARTÍCULOS de un encargo — el mismo en todos los formularios que
@@ -27,12 +39,25 @@ export const EMPTY_ORDER_LINE: OrderLineDto = {
  *   `aria-hidden` para que no se anuncien dos veces).
  * - **Subtotal por línea y TOTAL en vivo.** Antes se creaba un encargo sin ver
  *   cuánto sumaba.
+ *
+ * **Líneas de producto** (2026-11-28, spec «encargos desde productos» §6.5), solo si
+ * se pasa `productos`: debajo de cada una sale el texto que se va a leer en los
+ * documentos, el tramo aplicado o la insignia «precio especial», los avisos y los
+ * días de producción.
+ *
+ * ⚠️ **Este editor NO recalcula precios.** Emite las líneas cambiadas y el formulario
+ * decide qué recalcular con `recalcularPrecios` («Nuevo encargo» todo; la edición,
+ * solo los productos tocados). Lo único que decide acá es el `priceMode`: escribir un
+ * precio distinto del sugerido lo vuelve `ESPECIAL`, «Usar el sugerido» lo vuelve
+ * `SUGERIDO`.
  */
 export function OrderLinesEditor({
   lines,
   onChange,
   currencyLabel,
   extra,
+  productos,
+  costos,
 }: {
   lines: OrderLineDto[];
   onChange: (lines: OrderLineDto[]) => void;
@@ -40,12 +65,34 @@ export function OrderLinesEditor({
   currencyLabel?: string | null;
   /** Acción propia del formulario al lado del título (p. ej. "+ Desde productos"). */
   extra?: ReactNode;
+  /**
+   * Las fichas de la tienda YA CARGADAS. Sin esto el editor se porta como antes
+   * (líneas sueltas). ⚠️ No pasar `[]` mientras la consulta carga: cada línea de
+   * producto diría «este producto ya no existe».
+   */
+  productos?: ProductoParaEncargo[];
+  /** Costo de HOY por unidad de cada ficha (`recost.costNow`), para el aviso de una línea nueva. */
+  costos?: Record<string, number | null>;
 }) {
-  const { money, moneyInRate, rateByLabel } = useMoney();
+  const { money, unitMoney, moneyInRate, rateByLabel } = useMoney();
+  const [opcionesDe, setOpcionesDe] = useState<number | null>(null);
 
   const setLine = (i: number, patch: Partial<OrderLineDto>) =>
     onChange(lines.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   const removeLine = (i: number) => onChange(lines.filter((_, idx) => idx !== i));
+
+  const precios = productos ? preciosDeLineas(lines, productos) : null;
+  const productoDe = (l: OrderLineDto) =>
+    l.productId && productos ? productos.find((p) => p.id === l.productId) : undefined;
+
+  /** Un precio escrito a mano: igual al sugerido sigue SUGERIDO; distinto, ESPECIAL. */
+  const cambiarPrecio = (i: number, unitPrice: number) => {
+    const l = lines[i];
+    if (!l.productId || !precios) return setLine(i, { unitPrice });
+    const sugerido = precios[i].sugerido;
+    const priceMode = sugerido !== null && mismoPrecio(unitPrice, sugerido) ? 'SUGERIDO' : 'ESPECIAL';
+    setLine(i, { unitPrice, priceMode });
+  };
 
   // El total se calcula con el MISMO helper del motor que usa el backend, para
   // que lo que se ve al crear sea lo que después muestra el encargo.
@@ -57,6 +104,8 @@ export function OrderLinesEditor({
 
   // Escritorio: descripción elástica + tres columnas angostas + el tacho.
   const cols = 'sm:grid-cols-[minmax(0,1fr)_3.75rem_5rem_4rem_1.5rem]';
+  const lineaEnOpciones = opcionesDe !== null ? lines[opcionesDe] : undefined;
+  const productoEnOpciones = lineaEnOpciones ? productoDe(lineaEnOpciones) : undefined;
 
   return (
     <div className="space-y-3 rounded-xl border border-border/70 bg-card/40 p-3">
@@ -117,7 +166,7 @@ export function OrderLinesEditor({
                   step="0.01"
                   aria-label={`Precio unitario del artículo ${n}`}
                   value={l.unitPrice}
-                  onChange={(v) => setLine(i, { unitPrice: v })}
+                  onChange={(v) => cambiarPrecio(i, v)}
                 />
               </div>
               <div className="space-y-1 sm:space-y-0">
@@ -139,6 +188,19 @@ export function OrderLinesEditor({
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
               </div>
+              {precios && l.productId && (
+                <DetalleDeProducto
+                  linea={l}
+                  numero={n}
+                  primeraDelProducto={lines.findIndex((x) => x.productId === l.productId) === i}
+                  producto={productoDe(l)}
+                  precio={precios[i]}
+                  costoDeHoy={costos?.[l.productId] ?? null}
+                  unitMoney={unitMoney}
+                  onUsarSugerido={(sugerido) => setLine(i, { unitPrice: sugerido, priceMode: 'SUGERIDO' })}
+                  onCambiarOpciones={() => setOpcionesDe(i)}
+                />
+              )}
             </div>
           );
         })}
@@ -160,6 +222,141 @@ export function OrderLinesEditor({
           )}
         </div>
       </div>
+
+      {opcionesDe !== null && lineaEnOpciones && productoEnOpciones && (
+        <ElegirProducto
+          producto={productoEnOpciones}
+          conCantidad={false}
+          inicial={{ options: lineaEnOpciones.options, customNote: lineaEnOpciones.customNote }}
+          onCerrar={() => setOpcionesDe(null)}
+          onAceptar={({ options, customNote }) => {
+            // Mismo producto: el costo por unidad no depende de las opciones, así
+            // que un `unitCost` congelado se conserva.
+            setLine(opcionesDe, { options, customNote });
+            setOpcionesDe(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Píldora ámbar: se puede guardar, pero mira esto. Con borde, porque el total en oro está cerca. */
+const AMBAR = 'rounded-md border border-warning/50 bg-warning/10 px-2 py-1 text-xs font-medium text-warning';
+/** Rojo: el precio quedó por debajo del costo (excepción documentada en «Rojo vs ámbar»). */
+const ROJO = 'rounded-md bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive';
+
+/**
+ * Lo que una línea de producto dice debajo de la fila: el texto de los documentos,
+ * el precio (tramo o especial), el plazo y los avisos. Ninguno bloquea.
+ */
+function DetalleDeProducto({
+  linea,
+  numero,
+  primeraDelProducto,
+  producto,
+  precio,
+  costoDeHoy,
+  unitMoney,
+  onUsarSugerido,
+  onCambiarOpciones,
+}: {
+  linea: OrderLineDto;
+  numero: number;
+  /** El aviso de `minQty` es del PRODUCTO (suma de sus líneas): va una sola vez. */
+  primeraDelProducto: boolean;
+  producto: ProductoParaEncargo | undefined;
+  precio: PrecioDeLineaDeEncargo;
+  costoDeHoy: number | null;
+  unitMoney: (n: number) => string;
+  onUsarSugerido: (sugerido: number) => void;
+  onCambiarOpciones: () => void;
+}) {
+  const { data: settings } = useSettings();
+  const { money, percent } = useMoney();
+  const usdt = useUsdt();
+
+  // Costo de la línea: el congelado si lo tiene (también `null` = «sin costeo» congelado);
+  // si la clave está AUSENTE es una línea nueva y se mira el costo de hoy de la ficha.
+  const costo = linea.unitCost !== undefined ? linea.unitCost : costoDeHoy;
+  const margen = usdt.margen(linea.unitPrice, costo);
+  const minimo = settings?.productAlertMinMarginPct;
+  const especial = linea.priceMode === 'ESPECIAL';
+  const conOpciones = (linea.options?.length ?? 0) > 0 || !!linea.customNote?.trim();
+  const dias = producto ? diasDeProduccion(aLineaDelMotor(linea), producto) : null;
+  const faltan = producto ? gruposObligatoriosSinElegir(producto, linea.options) : [];
+
+  return (
+    <div className="col-span-full space-y-1 pb-1 text-xs">
+      {conOpciones && <p className="text-muted-foreground">{descripcionDeLineaDto(linea)}</p>}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {especial ? (
+          <>
+            <Badge>precio especial</Badge>
+            {precio.sugerido !== null && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-auto px-1.5 py-0.5 text-xs underline underline-offset-2"
+                onClick={() => onUsarSugerido(precio.sugerido as number)}
+              >
+                Usar el sugerido ({unitMoney(precio.sugerido)})
+              </Button>
+            )}
+          </>
+        ) : (
+          precio.tramoDesde !== null &&
+          precio.sugerido !== null && (
+            <span className="text-muted-foreground">
+              {`tramo de ${precio.tramoDesde} · ${unitMoney(precio.sugerido)}`}
+            </span>
+          )
+        )}
+        {dias !== null && (
+          <span className="text-muted-foreground">
+            {`Producción: ${dias} ${dias === 1 ? 'día' : 'días'}`}
+          </span>
+        )}
+        {producto && producto.optionGroups.length > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto px-1.5 py-0.5 text-xs"
+            aria-label={`Cambiar las opciones del artículo ${numero}`}
+            onClick={onCambiarOpciones}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Opciones
+          </Button>
+        )}
+      </div>
+
+      {!producto && (
+        <p className={AMBAR}>Este producto ya no existe en la tienda: el precio queda como está.</p>
+      )}
+      {faltan.length > 0 && <p className={AMBAR}>Falta elegir: {faltan.join(', ')}.</p>}
+      {producto && primeraDelProducto && precio.cantidadDelProducto < producto.minQty && (
+        <p className={AMBAR}>
+          El pedido mínimo de {producto.name} es {producto.minQty} (van {precio.cantidadDelProducto}).
+        </p>
+      )}
+      {margen && costo != null && margen.real < 0 ? (
+        <p className={ROJO}>
+          {margen.convertido && margen.nominal >= 0
+            ? `Por debajo del costo en USDT: en BCV parece que ganas, pero entran ${money(margen.precioUsdt)} contra un costo de ${money(costo)}.`
+            : `Por debajo del costo: cada unidad pierde ${money(costo - margen.precioUsdt)}.`}
+        </p>
+      ) : (
+        margen &&
+        minimo != null &&
+        margen.real < minimo && (
+          <p className={AMBAR}>
+            {`Bajo el margen mínimo: ${percent(margen.real, 0)} ${margen.convertido ? 'real (USDT)' : 'nominal, sin tasas'} contra un mínimo de ${percent(minimo, 0)}.`}
+          </p>
+        )
+      )}
     </div>
   );
 }

@@ -3083,6 +3083,15 @@ Las reglas y la plata viven en la API (ver `calc3d-api/CLAUDE.md`, «Descuento p
 - A 390 px, en fila con `shrink-0`, «Anuladas» quedaba cortada (406 px en 356): en el teléfono las tres reparten el ancho (`flex-1`), desde `sm` cada una mide lo suyo.
 - Tests: `features/purchases/pestanas.spec.ts` (9) y `pages/Purchases.pestanas.spec.tsx` (10). Mutaciones (todas compilan): anuladas como pagadas **4**, sin el orden de sin-llegar **3**, sin el aviso **1**, el panel sin filtrar **3**, abrir en Pagadas **7**, no escribir la URL **4**, la flecha derecha rota **1**.
 
+## Encargos desde productos: opciones y precio por tramo (2026-11-28, shared 0.107.0)
+
+- «+ Desde productos…» (`AgregarDesdeProductos`, en `features/orders/ElegirProducto.tsx`) abre un **diálogo propio** con un `Select` por grupo de opciones (recargo y plazo en la etiqueta), la cantidad y la personalización (tope 500, el del contrato). Entrega una línea `SUGERIDO` con `productId`, `options` (en el orden de los grupos de la ficha) y `customNote`, **sin la clave `unitCost`** (ausente = el servidor la congela).
+- `OrderLinesEditor` con `productos` (y `costos` = `recost.costNow` por ficha) muestra debajo de cada línea de producto `descripcionDeLinea`, «tramo de 50 · USD 1,45» o la insignia «precio especial» + «Usar el sugerido», los días de producción, «Opciones» (reabre el diálogo; conserva `unitCost`) y los avisos: bajo el costo en **rojo**, bajo `productAlertMinMarginPct` en **píldora ámbar** (margen con `useUsdt().margen`; sin tasas dice «nominal»), opción obligatoria sin elegir, `minQty` del producto, producto que ya no existe. Ninguno bloquea.
+- ⚠️ **El editor NO recalcula**: solo pone `priceMode` (precio escrito ≠ sugerido → `ESPECIAL`). El formulario recalcula con `recalcularPrecios(lineas, productos, alcance)` (`features/orders/producto-para-encargo.ts`, envoltorio de `aplicarPrecios` que conserva el objeto de la línea). «Nuevo encargo» usa `'todos'`; la edición debe pasar los productos tocados.
+- ⚠️ **No pasar `productos=[]` mientras la consulta carga**: cada línea de producto diría «ya no existe». Pasar `undefined`.
+- La fecha de entrega vacía se propone como hoy + el mayor plazo (`plazoDelEncargo`, `hoyMasDias` en zona LOCAL); se sigue ajustando mientras la puso la propuesta y se congela en cuanto el dueño la escribe.
+- Tests: `pages/Orders.desde-productos.spec.tsx` (7, caso #60). Mutaciones (compilan): el `onChange` del editor sin recalcular tumba **1**; escribir un precio sin marcar `ESPECIAL` tumba **2**.
+
 ## Entorno
 - Windows / PowerShell: usar su sintaxis (`$env:VAR` no `$VAR`, `$null` no
   `/dev/null`, backtick para continuar línea). Rutas con backslash de Windows.

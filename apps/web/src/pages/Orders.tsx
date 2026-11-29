@@ -14,6 +14,14 @@ import {
 } from '@/features/orders/OrdersDateFilter';
 import { EMPTY_ORDER_LINE, OrderLinesEditor } from '@/features/orders/OrderLinesEditor';
 import { useDocumentCurrency } from '@/features/orders/useDocumentCurrency';
+import { AgregarDesdeProductos } from '@/features/orders/ElegirProducto';
+import {
+  aProductoParaEncargo,
+  costosDeHoy,
+  hoyMasDias,
+  plazoDelEncargo,
+  recalcularPrecios,
+} from '@/features/orders/producto-para-encargo';
 import { useSortable } from '@/lib/useSortable';
 import { usePersistentState } from '@/lib/usePersistentState';
 import { uniqueSorted } from '@/lib/utils';
@@ -213,27 +221,39 @@ function NewOrderModal({ onClose, onSaved }: { onClose: () => void; onSaved: (id
     queryKey: ['clients'],
     queryFn: async () => (await api.get<{ id: string; name: string }[]>('/clients')).data,
   });
-  const { data: products = [] } = useStoreProducts();
-  const { money } = useMoney();
+  const { data: products } = useStoreProducts();
+  // `undefined` mientras carga: el editor no debe creer que los productos «ya no existen».
+  const productos = useMemo(() => products?.map(aProductoParaEncargo), [products]);
+  const costos = useMemo(() => costosDeHoy(products ?? []), [products]);
   const [clientId, setClientId] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
+  /** La fecha la puso la propuesta (hoy + plazo), no el dueño: se sigue ajustando sola. */
+  const [fechaPropuesta, setFechaPropuesta] = useState(false);
   // Moneda con valor SEGURO: si la etiqueta por defecto ya no existe, "Solo USD".
   const currency = useDocumentCurrency();
   const [attr, setAttr] = useState<Attribution>(EMPTY_ATTRIBUTION);
   const [lines, setLines] = useState<OrderLineDto[]>([{ ...EMPTY_ORDER_LINE }]);
   const [saving, setSaving] = useState(false);
 
-  /** Agrega una línea desde un producto del catálogo (nombre + precio vigente). */
-  const addFromProduct = (id: string) => {
-    const p = products.find((x) => x.id === id);
-    if (!p) return;
-    const line: OrderLineDto = { description: p.name, quantity: 1, unit: 'u', unitPrice: Number(p.priceUsd) };
-    setLines((ls) => {
-      // Si la única línea está vacía, reemplázala en vez de dejar una en blanco.
-      if (ls.length === 1 && !ls[0].description.trim()) return [line];
-      return [...ls, line];
-    });
+  /**
+   * Cada cambio de líneas pasa por acá. En un encargo NUEVO no hay nada guardado que
+   * respetar, así que se recalculan TODAS las líneas SUGERIDO (el tramo es por la suma
+   * de las líneas del producto: agregar o quitar una mueve el precio de las otras).
+   * Y si la fecha de entrega está vacía —o la puso esta misma propuesta— se propone
+   * hoy + el mayor plazo de producción; una fecha que escribió el dueño no se toca.
+   */
+  const cambiarLineas = (nuevas: OrderLineDto[]) => {
+    const conPrecios = productos ? recalcularPrecios(nuevas, productos, 'todos') : nuevas;
+    setLines(conPrecios);
+    if (!productos || (deliveryDate && !fechaPropuesta)) return;
+    const plazo = plazoDelEncargo(conPrecios, productos);
+    setDeliveryDate(plazo === null ? '' : hoyMasDias(plazo));
+    setFechaPropuesta(plazo !== null);
   };
+
+  /** Si la única línea está vacía, la reemplaza en vez de dejar una en blanco. */
+  const addFromProduct = (line: OrderLineDto) =>
+    cambiarLineas(lines.length === 1 && !lines[0].description.trim() ? [line] : [...lines, line]);
 
   const save = async () => {
     setSaving(true);
@@ -270,8 +290,18 @@ function NewOrderModal({ onClose, onSaved }: { onClose: () => void; onSaved: (id
               ))}
             </Select>
           </Field>
-          <Field label="Fecha de entrega">
-            <Input type="date" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
+          <Field
+            label="Fecha de entrega"
+            hint={fechaPropuesta ? 'Propuesta: hoy + los días de producción.' : undefined}
+          >
+            <Input
+              type="date"
+              value={deliveryDate}
+              onChange={(e) => {
+                setDeliveryDate(e.target.value);
+                setFechaPropuesta(false);
+              }}
+            />
           </Field>
           <div className="col-span-full">
             <CurrencyPicker value={currency.value} onChange={currency.setValue} />
@@ -283,26 +313,11 @@ function NewOrderModal({ onClose, onSaved }: { onClose: () => void; onSaved: (id
 
         <OrderLinesEditor
           lines={lines}
-          onChange={setLines}
+          onChange={cambiarLineas}
           currencyLabel={currency.value}
-          extra={
-            products.length > 0 && (
-              <div className="w-52">
-                <Select
-                  value=""
-                  onChange={(e) => e.target.value && addFromProduct(e.target.value)}
-                  aria-label="Agregar desde productos"
-                >
-                  <option value="">+ Desde productos…</option>
-                  {products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} · {money(Number(p.priceUsd))}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            )
-          }
+          productos={productos}
+          costos={costos}
+          extra={productos && <AgregarDesdeProductos productos={productos} onAgregar={addFromProduct} />}
         />
 
         <div className="flex justify-end gap-2 pt-1">
