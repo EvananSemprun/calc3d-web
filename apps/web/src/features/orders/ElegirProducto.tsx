@@ -71,8 +71,12 @@ export function ElegirProducto({
     return extras.length ? `${o.value} (${extras.join(' · ')})` : o.value;
   };
 
+  /** Al agregar, 0 piezas no es un artículo: el botón se apaga y Enter tampoco agrega. */
+  const cantidadValida = !conCantidad || cantidad >= 1;
+
   const aceptar = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!cantidadValida) return;
     const limpia = nota.trim();
     onAceptar({ options, customNote: limpia ? limpia : null, quantity: cantidad });
   };
@@ -106,7 +110,7 @@ export function ElegirProducto({
               label="Cantidad"
               hint={producto.minQty > 1 ? `Pedido mínimo: ${producto.minQty}.` : undefined}
             >
-              <NumberInput value={cantidad} onChange={setCantidad} min={0} />
+              <NumberInput value={cantidad} onChange={setCantidad} min={1} step={1} />
             </Field>
           )}
           <div className="col-span-full">
@@ -134,7 +138,7 @@ export function ElegirProducto({
           <Button type="button" variant="outline" onClick={onCerrar}>
             Cancelar
           </Button>
-          <Button type="submit" variant="accent">
+          <Button type="submit" variant="accent" disabled={!cantidadValida}>
             {conCantidad ? 'Agregar' : 'Guardar'}
           </Button>
         </div>

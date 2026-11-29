@@ -85,12 +85,18 @@ export function OrderLinesEditor({
   const productoDe = (l: OrderLineDto) =>
     l.productId && productos ? productos.find((p) => p.id === l.productId) : undefined;
 
-  /** Un precio escrito a mano: igual al sugerido sigue SUGERIDO; distinto, ESPECIAL. */
+  /**
+   * Un precio escrito a mano: igual al sugerido sigue SUGERIDO; distinto, ESPECIAL.
+   * ⚠️ Una línea VIEJA de producto (sin `priceMode`) nunca se recalculó: escribirle un
+   * precio la vuelve ESPECIAL aunque coincida, para no convertirla en silencio en una
+   * línea que de ahí en más se recalcula sola.
+   */
   const cambiarPrecio = (i: number, unitPrice: number) => {
     const l = lines[i];
     if (!l.productId || !precios) return setLine(i, { unitPrice });
     const sugerido = precios[i].sugerido;
-    const priceMode = sugerido !== null && mismoPrecio(unitPrice, sugerido) ? 'SUGERIDO' : 'ESPECIAL';
+    const priceMode =
+      l.priceMode === 'SUGERIDO' && sugerido !== null && mismoPrecio(unitPrice, sugerido) ? 'SUGERIDO' : 'ESPECIAL';
     setLine(i, { unitPrice, priceMode });
   };
 
@@ -281,7 +287,8 @@ function DetalleDeProducto({
   const costo = linea.unitCost !== undefined ? linea.unitCost : costoDeHoy;
   const margen = usdt.margen(linea.unitPrice, costo);
   const minimo = settings?.productAlertMinMarginPct;
-  const especial = linea.priceMode === 'ESPECIAL';
+  // Sin `priceMode` (encargo viejo) la línea no se recalcula: se lee como especial (spec §6.1).
+  const especial = linea.priceMode !== 'SUGERIDO';
   const conOpciones = (linea.options?.length ?? 0) > 0 || !!linea.customNote?.trim();
   const dias = producto ? diasDeProduccion(aLineaDelMotor(linea), producto) : null;
   const faltan = producto ? gruposObligatoriosSinElegir(producto, linea.options) : [];
@@ -319,7 +326,8 @@ function DetalleDeProducto({
             {`Producción: ${dias} ${dias === 1 ? 'día' : 'días'}`}
           </span>
         )}
-        {producto && producto.optionGroups.length > 0 && (
+        {/* También en una ficha personalizable sin grupos: así se corrige la nota. */}
+        {producto && (producto.optionGroups.length > 0 || producto.custom) && (
           <Button
             type="button"
             variant="ghost"
@@ -346,7 +354,7 @@ function DetalleDeProducto({
         <p className={ROJO}>
           {margen.convertido && margen.nominal >= 0
             ? `Por debajo del costo en USDT: en BCV parece que ganas, pero entran ${money(margen.precioUsdt)} contra un costo de ${money(costo)}.`
-            : `Por debajo del costo: cada unidad pierde ${money(costo - margen.precioUsdt)}.`}
+            : `Por debajo del costo${margen.convertido ? '' : ' (nominal, sin tasas)'}: cada unidad pierde ${money(costo - margen.precioUsdt)}.`}
         </p>
       ) : (
         margen &&

@@ -3092,6 +3092,16 @@ Las reglas y la plata viven en la API (ver `calc3d-api/CLAUDE.md`, «Descuento p
 - La fecha de entrega vacía se propone como hoy + el mayor plazo (`plazoDelEncargo`, `hoyMasDias` en zona LOCAL); se sigue ajustando mientras la puso la propuesta y se congela en cuanto el dueño la escribe.
 - Tests: `pages/Orders.desde-productos.spec.tsx` (7, caso #60). Mutaciones (compilan): el `onChange` del editor sin recalcular tumba **1**; escribir un precio sin marcar `ESPECIAL` tumba **2**.
 
+### Editar artículos de un encargo ya creado (2026-11-28, spec §6.2.1)
+
+- `EditLinesModal` (`pages/OrderDetail.tsx`) usa el mismo editor con «+ Desde productos…» y recalcula con `recalcularEdicion` (`features/orders/editar-lineas.ts`): **solo los productos TOCADOS** (`productosTocados` contra lo guardado). Cambiar la descripción, la fecha (va aparte, en el encabezado) u otro producto no mueve precios.
+- ⚠️ **Ir y volver (25 → 75 → 25) devuelve el precio GUARDADO** a las líneas SUGERIDO que ya existían: si no, se quedaban con el tramo intermedio y `cambiosDeFicha` no avisaba (la ficha no cambió). Solo en la transición tocado → no tocado, para no pisar un precio escrito a mano.
+- **Cómo se sabe «cómo estaba esta línea»**: las líneas no tienen id, así que cada línea guardada lleva su original bajo una clave `Symbol` (`marcarOriginales`). Sobrevive a `{ ...l, ...cambio }` y a `filter`; una agregada no la tiene (= `undefined` para `cambiosDeFicha`). `JSON.stringify` ignora los `Symbol`, pero igual se quita con `sinMarca` antes del `PATCH`.
+- Al guardar, si `cambiosDeFicha` no está vacío sale `AvisoFichaCambiada` (antes → después por línea): «Aplicar precios de hoy» guarda lo recalculado; «Mantener el precio del encargo» vuelve esas líneas a su precio anterior como `ESPECIAL`. Vacío → se guarda directo.
+- ⚠️ **El `unitCost` viaja INTACTO** en toda línea existente: el servidor no revalida una línea igual y conserva el costo que le llega; sin la clave lo perdería.
+- Una línea de producto **sin `priceMode`** (encargo viejo) se muestra como especial y escribirle un precio la vuelve `ESPECIAL` aunque coincida con el sugerido. «Opciones» sale también en una ficha `custom` sin grupos (para corregir la nota). En «Agregar», cantidad < 1 apaga el botón.
+- Tests: `pages/OrderDetail.editar-productos.spec.tsx` (15). Mutaciones (compilan): recalcular con `'todos'` tumba 1; no llamar a `cambiosDeFicha` tumba 2; sin la vuelta al guardado tumba 1.
+
 ## Entorno
 - Windows / PowerShell: usar su sintaxis (`$env:VAR` no `$VAR`, `$null` no
   `/dev/null`, backtick para continuar línea). Rutas con backslash de Windows.

@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, Lock, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
-import { saldoAFavorDelAbono, usdDesdeMoneda, type OrderLineDto } from '@calc3d/shared';
+import { saldoAFavorDelAbono, usdDesdeMoneda, type CambioDeFicha, type OrderLineDto } from '@calc3d/shared';
 import { api, apiErrorMessage } from '@/lib/api';
 import { LineaDeMoneda } from '@/components/LineaDeMoneda';
 import { useMoney } from '@/features/settings/useSettings';
@@ -10,6 +10,18 @@ import { useDocRate, useExchangeRates } from '@/features/settings/useExchangeRat
 import { useOrder, ORDER_STATUS_OPTIONS } from '@/features/orders/api';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Field, Input, NumberInput, PageSkeleton, Select, Stat, FieldGrid } from '@/components/ui';
 import { OrderLinesEditor, EMPTY_ORDER_LINE } from '@/features/orders/OrderLinesEditor';
+import { AgregarDesdeProductos } from '@/features/orders/ElegirProducto';
+import { AvisoFichaCambiada } from '@/features/orders/AvisoFichaCambiada';
+import { aProductoParaEncargo, costosDeHoy } from '@/features/orders/producto-para-encargo';
+import {
+  cambiosDeFichaEnEdicion,
+  mantenerPrecios,
+  marcarOriginales,
+  recalcularEdicion,
+  sinMarca,
+  type LineaEnEdicion,
+} from '@/features/orders/editar-lineas';
+import { useStoreProducts } from '@/features/store/api';
 import { Dialog, useConfirm } from '@/components/overlays';
 import { notify } from '@/components/toast';
 import { formatStoredDay, todayKey } from '@/lib/today';
@@ -417,28 +429,75 @@ function EditLinesModal({
   onClose: () => void;
   onSave: (lines: OrderLineDto[]) => void;
 }) {
-  // El MISMO editor que "Nuevo encargo" (2026-10-02). Eran dos formularios de
-  // artículos con UX distinta: acá los números seguían sin etiqueta y sin total.
-  const [lines, setLines] = useState<OrderLineDto[]>(
-    initial.length ? initial : [{ ...EMPTY_ORDER_LINE }],
+  const { data: products } = useStoreProducts();
+  // `undefined` mientras carga: el editor no debe creer que los productos «ya no existen».
+  const productos = useMemo(() => products?.map(aProductoParaEncargo), [products]);
+  const costos = useMemo(() => costosDeHoy(products ?? []), [products]);
+  // El MISMO editor que "Nuevo encargo" (2026-10-02). Cada línea guardada lleva la marca
+  // de cómo estaba al abrir (ver `features/orders/editar-lineas.ts`).
+  const [lines, setLines] = useState<LineaEnEdicion[]>(() =>
+    initial.length ? marcarOriginales(initial) : [{ ...EMPTY_ORDER_LINE }],
   );
+  /** Las líneas que cambiaron de precio porque cambió la ficha: el aviso está abierto. */
+  const [cambios, setCambios] = useState<CambioDeFicha[] | null>(null);
+
+  /**
+   * Al editar un encargo YA CREADO no se recalcula todo (spec §6.2.1, opción 1 del
+   * dueño): solo los productos cuyas líneas se tocaron en esta edición. La fecha de
+   * entrega no se propone acá: ya está guardada y se cambia en el encabezado.
+   */
+  const cambiarLineas = (nuevas: OrderLineDto[]) =>
+    setLines(productos ? recalcularEdicion(initial, lines, nuevas, productos) : nuevas);
+
+  const addFromProduct = (line: OrderLineDto) =>
+    cambiarLineas(lines.length === 1 && !lines[0].description.trim() ? [line] : [...lines, line]);
+
+  const enviar = (finales: LineaEnEdicion[]) =>
+    onSave(finales.filter((l) => l.description.trim() && l.quantity > 0).map(sinMarca));
+
+  /** Antes de guardar: si la ficha cambió de precio en alguna línea que ya existía, se pregunta. */
+  const guardar = () => {
+    const detectados = productos ? cambiosDeFichaEnEdicion(initial, lines, productos) : [];
+    if (detectados.length) setCambios(detectados);
+    else enviar(lines);
+  };
 
   return (
     <Dialog open onOpenChange={(n) => !n && onClose()} title="Editar artículos">
       <div className="space-y-3">
-        <OrderLinesEditor lines={lines} onChange={setLines} currencyLabel={currencyLabel} />
+        <OrderLinesEditor
+          lines={lines}
+          onChange={cambiarLineas}
+          currencyLabel={currencyLabel}
+          productos={productos}
+          costos={costos}
+          extra={productos && <AgregarDesdeProductos productos={productos} onAgregar={addFromProduct} />}
+        />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button
-            variant="accent"
-            onClick={() => onSave(lines.filter((l) => l.description.trim() && l.quantity > 0))}
-          >
+          <Button variant="accent" onClick={guardar}>
             Guardar
           </Button>
         </div>
       </div>
+      {cambios && (
+        <AvisoFichaCambiada
+          cambios={cambios}
+          onCerrar={() => setCambios(null)}
+          onAplicar={() => {
+            setCambios(null);
+            enviar(lines);
+          }}
+          onMantener={() => {
+            const mantenidas = mantenerPrecios(lines, cambios);
+            setLines(mantenidas);
+            setCambios(null);
+            enviar(mantenidas);
+          }}
+        />
+      )}
     </Dialog>
   );
 }
