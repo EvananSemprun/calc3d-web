@@ -44,11 +44,12 @@ export function BloqueDeCosto({ lineas }: { lineas: OrderLineDto[] }) {
         <Stat
           label="Ganancia"
           value={money(ganancia)}
-          accent={ganancia > 0 ? 'success' : 'plain'}
+          accent={ganancia > 0 ? 'success' : ganancia < 0 ? 'danger' : 'plain'}
           sub={nota}
         />
         <Stat
           label={convertido ? 'Margen real' : 'Margen'}
+          accent={ganancia < 0 ? 'danger' : 'plain'}
           value={margen ? percent(margen.real, 0) : '—'}
           sub={margen ? (convertido ? 'real (USDT), a la tasa de hoy' : 'nominal, sin tasas') : 'sin costo'}
         />

@@ -163,6 +163,13 @@ describe('Detalle del encargo: costo y ganancia (caso #60)', () => {
     expect(within(bloque).getByText(/9,00/)).toBeInTheDocument();
   });
 
+  it('una ganancia NEGATIVA se pinta en rojo (la pérdida es lo que hay que ver)', async () => {
+    montar({ lines: [lineaDe('Letra B', { unitCost: 3 })] });
+    const bloque = await bloqueDeCosto();
+    const tarjeta = within(bloque).getByText('Ganancia').closest('div[class*="border"]') as HTMLElement;
+    expect(tarjeta.className).toMatch(/destructive/);
+  });
+
   it('si ninguna línea tiene costo, el bloque no se dibuja', async () => {
     montar({
       lines: [lineaDe('Letra B', { unitCost: null }), { description: 'Caja', quantity: 1, unit: 'u', unitPrice: 3 }],
@@ -196,7 +203,9 @@ describe('Detalle del encargo: artículos y WhatsApp (caso #60)', () => {
     const texto = decodeURIComponent(String(abrir.mock.calls[0][0]).split('text=')[1]);
     expect(texto).toContain('Llaveros personalizados · Letra B');
     // El formato del dinero es el de la app (aquí «USD 1,45»); lo que se fija es el renglón.
-    expect(texto).toMatch(/50 llaveros a .*1,45 c\/u \(precio al mayor desde 50\)/);
+    expect(texto).toMatch(
+      /Llaveros personalizados: 50 u a .*1,45 c\/u \(precio al mayor desde 50\) — ahorras .*1,05 c\/u/,
+    );
     expect(texto).toMatch(/Total: .*72,50/);
     abrir.mockRestore();
   });
@@ -220,6 +229,20 @@ describe('Editar artículos antes de que carguen las fichas', () => {
     await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Guardar' })).toBeEnabled());
     expect(screen.getByLabelText('Cantidad del artículo 1')).toBeEnabled();
     expect(within(dialogo).queryByText('Cargando productos…')).not.toBeInTheDocument();
+  });
+
+  it('si la consulta de fichas FALLA no queda «Cargando…» para siempre: lo dice y las líneas sueltas siguen editables', async () => {
+    montar({
+      lines: [lineaDe('Letra B'), { description: 'Caja', quantity: 1, unit: 'u', unitPrice: 3 }],
+      productos: Promise.reject(new Error('caída')),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: /Editar/ }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Editar artículos' });
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(/No se pudieron cargar los productos/);
+    expect(within(dialogo).queryByText('Cargando productos…')).not.toBeInTheDocument();
+    expect(within(dialogo).getByRole('button', { name: 'Guardar' })).toBeDisabled();
+    expect(screen.getByLabelText('Cantidad del artículo 1')).toBeDisabled();
+    expect(screen.getByLabelText('Cantidad del artículo 2')).toBeEnabled();
   });
 
   it('un encargo de líneas sueltas se guarda aunque las fichas no hayan cargado', async () => {

@@ -33,10 +33,11 @@ export function renglonesDeWhatsApp(
     if (dichos.has(clave)) return;
     dichos.add(clave);
 
-    const nombre = l.description.trim().split(/\s+/)[0].toLowerCase();
+    // El nombre ENTERO de la ficha: inventar un plural rompe con «Árbol de Navidad».
+    const nombre = productos?.find((x) => x.id === l.productId)?.name ?? l.description.trim();
     const ahorro = p.precioLista !== null ? p.precioLista - l.unitPrice : 0;
     salida.push(
-      `   ↳ ${p.cantidadDelProducto} ${nombre} a ${money(l.unitPrice)} c/u (precio al mayor desde ${p.tramoDesde})` +
+      `   ↳ ${nombre}: ${p.cantidadDelProducto} u a ${money(l.unitPrice)} c/u (precio al mayor desde ${p.tramoDesde})` +
         (ahorro > 0.00005 ? ` — ahorras ${money(ahorro)} c/u` : ''),
     );
   });

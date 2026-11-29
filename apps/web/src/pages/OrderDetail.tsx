@@ -436,7 +436,7 @@ function EditLinesModal({
   onClose: () => void;
   onSave: (lines: OrderLineDto[]) => void;
 }) {
-  const { data: products } = useStoreProducts();
+  const { data: products, isError: fichasFallaron } = useStoreProducts();
   // `undefined` mientras carga: el editor no debe creer que los productos «ya no existen».
   const productos = useMemo(() => products?.map(aProductoParaEncargo), [products]);
   const costos = useMemo(() => costosDeHoy(products ?? []), [products]);
@@ -486,7 +486,14 @@ function EditLinesModal({
             Cancelar
           </Button>
           {!productos && lines.some((l) => l.productId) && (
-            <p className="mr-auto self-center text-xs text-muted-foreground">Cargando productos…</p>
+            <p
+              role={fichasFallaron ? 'alert' : undefined}
+              className={`mr-auto self-center text-xs ${fichasFallaron ? 'text-destructive' : 'text-muted-foreground'}`}
+            >
+              {fichasFallaron
+                ? 'No se pudieron cargar los productos; las líneas de producto no se pueden editar. Recarga la página.'
+                : 'Cargando productos…'}
+            </p>
           )}
           <Button variant="accent" onClick={guardar} disabled={!productos && lines.some((l) => l.productId)}>
             Guardar

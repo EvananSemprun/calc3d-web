@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import type { OrderLineDto, ProductoParaEncargo } from '@calc3d/shared';
+import { renglonesDeWhatsApp } from './whatsapp';
+
+const money = (n: number) => `$${String(n).replace('.', ',')}`;
+
+const ARBOL: ProductoParaEncargo = {
+  id: 'arb',
+  name: 'Árbol de Navidad',
+  priceUsd: 10,
+  minQty: 1,
+  leadTimeDays: 2,
+  priceTiers: [{ minQty: 5, unitPriceUsd: 8 }],
+  custom: false,
+  optionGroups: [
+    { name: 'Tamaño', required: false, options: [{ value: 'Grande', priceDeltaUsd: 2, leadTimeDays: null }] },
+  ],
+};
+
+const linea = (extra: Partial<OrderLineDto> = {}): OrderLineDto => ({
+  description: 'Árbol de Navidad',
+  quantity: 3,
+  unit: 'u',
+  unitPrice: 8,
+  productId: 'arb',
+  options: [],
+  priceMode: 'SUGERIDO',
+  ...extra,
+});
+
+describe('renglonesDeWhatsApp', () => {
+  it('con tramo: nombre ENTERO de la ficha, cantidad total, precio del tramo y ahorro contra la lista', () => {
+    const r = renglonesDeWhatsApp([linea(), linea()], [ARBOL], money);
+    expect(r).toContain('   ↳ Árbol de Navidad: 6 u a $8 c/u (precio al mayor desde 5) — ahorras $2 c/u');
+  });
+
+  it('el ahorro se mide contra la lista CON los recargos de las opciones de la línea', () => {
+    // Lista = 10 + 2 (Grande) = 12; el tramo fijo 8 + 2 = 10 → ahorra 2 contra 12.
+    const grande = linea({ options: [{ grupo: 'Tamaño', valor: 'Grande' }], unitPrice: 10, quantity: 6 });
+    const r = renglonesDeWhatsApp([grande], [ARBOL], money);
+    expect(r.join('\n')).toContain('Árbol de Navidad: 6 u a $10 c/u (precio al mayor desde 5) — ahorras $2 c/u');
+  });
+
+  it('el tramo se dice UNA vez por producto aunque haya varias líneas con el mismo precio', () => {
+    const r = renglonesDeWhatsApp([linea(), linea(), linea()], [ARBOL], money);
+    expect(r.filter((x) => x.includes('precio al mayor'))).toHaveLength(1);
+    expect(r.filter((x) => x.startsWith('•'))).toHaveLength(3);
+  });
+
+  it('una línea ESPECIAL no afirma «precio al mayor» sobre un precio escrito a mano', () => {
+    const r = renglonesDeWhatsApp([linea({ priceMode: 'ESPECIAL', unitPrice: 7, quantity: 6 })], [ARBOL], money);
+    // 6 unidades SÍ caen en el tramo de 5: lo que lo calla es el precio escrito a mano.
+    expect(r).toHaveLength(1);
+    expect(r.join('\n')).not.toContain('precio al mayor');
+  });
+
+  it('sin tramo aplicable (menos de la cantidad mínima) no hay frase de tramo', () => {
+    const r = renglonesDeWhatsApp([linea({ quantity: 2, unitPrice: 10 })], [ARBOL], money);
+    expect(r.join('\n')).not.toContain('precio al mayor');
+  });
+
+  it('sin las fichas cargadas las líneas salen igual, sin frase de tramo', () => {
+    const r = renglonesDeWhatsApp([linea(), linea()], undefined, money);
+    expect(r).toHaveLength(2);
+    expect(r.join('\n')).not.toContain('precio al mayor');
+  });
+});
