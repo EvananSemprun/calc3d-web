@@ -900,6 +900,37 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
   ajuste al consumo tumba 1, que el abierto muestre consumo tumba 1 y **volver a la
   redacción vieja tumba 3**). El caso que **ningún spec cubría** y ahora sí: un mes
   con ajuste NEGATIVO porque un rollo pesado se terminó.
+- **CONTAR UNA POR UNA** (`/filament/stock/rapido?mes=AAAA-MM`, 2026-11-30, shared 0.109.0):
+  el mismo conteo de a una ficha por vez, para el teléfono. El dueño cerró noviembre
+  respondiendo un cuestionario aparte porque la grilla es incómoda frente al estante.
+  Spec: `calc3d-api/docs/superpowers/specs/2026-11-30-conteo-rapido-filamento-design.md`.
+  - ⚠️ **NO es un segundo conteo**: escribe el MISMO borrador que la tabla y cierra con el
+    MISMO cuerpo. Los dos salieron de `StockTab.tsx` a `features/filament/borrador.ts`
+    (`leerBorrador`/`guardarBorrador`/`armarCierre`); `Muestra`, `Contador` y
+    `PesoDelRollo` también tienen archivo propio. El borrador ganó `respondidas?` (las
+    fichas ya respondidas en el modo rápido); sin pasarlo, `guardarBorrador` CONSERVA las que
+    había, o tocar una casilla de la tabla borraría el avance del modo rápido.
+  - Botones de un toque (`respuestas.ts`, puro): «Igual que el mes pasado», «Igual + N sin
+    abrir que entraron», «Se acabó (0)», «1 sin abrir / en uso / por acabarse» y «Otro…»
+    (los `Contador` + el peso). Cada uno fija el estado COMPLETO de la ficha.
+  - ⚠️ **«Igual» copia CANTIDADES, nunca el peso** (decisión del dueño): el peso del mes
+    pasado se MUESTRA (`gramosPrevios`) como referencia. Mutación: copiarlo tumba 1.
+  - Salta las agotadas, descontinuadas y «solo pedido especial», en el orden de la tabla.
+    Al final, «¿Hay algún rollo que no esté en la lista?» deja REACTIVAR una de esas
+    (`PATCH /materials/:id/status` → ACTIVE) o ir a Compras: ⚠️ **no existe un alta de
+    ficha suelta** (nacen al registrar una compra o recibir una factura).
+  - El resumen muestra solo lo que cambió (`cambiosFrenteAlAnterior`) y avisa en ámbar las
+    fichas sin responder. «Guardar y cerrar» manda `armarCierre(filas…)` con TODAS las fichas
+    (mutación: mandar solo las que tuvieron tarjeta tumba 1). Tras cerrar,
+    `SugerirDescontinuar` (también al pie del mes cerrado en la tabla) ofrece descontinuar
+    `summary.sinUso` con casillas marcadas y el lote existente.
+  - Entradas: «Contar en modo rápido» en el mes abierto de la tabla y el recordatorio del
+    Dashboard, que ahora enlaza al modo rápido y desde el ÚLTIMO día del mes dice «Te toca
+    contar el filamento de …» (`alCierre`).
+  - ⚠️ El guardián de tuteo marca «podrás» (-ás): se escribe «Se puede cerrar desde…».
+  - Verificado a 390×844 en local: contar con botones y con «Otro…» + peso, ver los mismos
+    números en la tabla, resumen. **El cierre real no se probó en el navegador** (escribiría
+    en la base local del dueño): lo cubre el test del cuerpo de `armarCierre`.
 - ⚠️ `capitalize` de Tailwind pone mayúscula en CADA palabra ("Septiembre De
   2026"): para un mes en español va `first-letter:uppercase`.
 
