@@ -47,3 +47,5 @@ export * from './calc/money';
 export * from './calc/format';
 export * from './idioma';
 export { SHARED_VERSION } from './version';
+export * from './calc/fichas-sin-uso';
+export * from './calc/fechas-del-encargo';

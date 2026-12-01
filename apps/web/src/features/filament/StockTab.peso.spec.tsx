@@ -46,6 +46,7 @@ const base: Omit<StockCountRow, 'materialId' | 'name' | 'brand' | 'color'> = {
   exhausted: false,
   previous: null,
   carretesPrevios: null,
+    gramosPrevios: null,
   pesosGuardados: { inUse: null, running: null },
   lastRollPrice: 20,
   received: null,

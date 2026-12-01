@@ -8,9 +8,7 @@ import {
   HelpCircle,
   Lock,
   LockOpen,
-  Minus,
   PackageCheck,
-  Plus,
   ShoppingCart,
 } from 'lucide-react';
 import {
@@ -36,7 +34,6 @@ import {
   Checkbox,
   CardContent,
   FilterBar,
-  NumberInput,
   Select,
   TableSkeleton,
 } from '@/components/ui';
@@ -58,18 +55,26 @@ import {
   useTiposDeCarrete,
 } from '@/features/filament/api';
 import {
-  SIN_CARRETE,
-  carreteEfectivo,
   contarSinPesar,
-  leerCasilla,
-  pesoParaCerrar,
   sembrarPesos,
   type Casilla,
-  type LecturaDeCasilla,
   type PesoEscrito,
   type PesosEscritos,
 } from '@/features/filament/peso';
 import { FichaDialog } from '@/features/filament/FichaDialog';
+import {
+  CERO,
+  armarCierre,
+  borrarBorrador,
+  claveDeBorrador,
+  guardarBorrador,
+  leerBorrador,
+  partesDe,
+  type Partes,
+} from '@/features/filament/borrador';
+import { Contador } from '@/features/filament/Contador';
+import { Muestra } from '@/features/filament/Muestra';
+import { PesoDelRollo } from '@/features/filament/PesoDelRollo';
 
 // Arreglo estable: si `data` viene undefined (cargando o con error), el default
 // `= []` del destructuring crearía un arreglo NUEVO en cada render y el efecto
@@ -135,7 +140,7 @@ export function StockTab() {
   // con `isLoading` en false: el botón de cerrar quedaba habilitado y mandaba
   // un cierre con TODO en cero, borrando de paso el borrador del navegador.
   const listo = !isLoading && !stockFallo && !!estado;
-  const claveBorrador = `filament:stock:draft:${month}`;
+  const claveBorrador = claveDeBorrador(month);
 
   // Borrador: lo escrito y todavía no cerrado. Arranca con lo guardado en este
   // navegador o, si no hay (o el mes está cerrado), con lo que tiene la base
@@ -343,18 +348,7 @@ export function StockTab() {
   );
 
   const cerrarMes = async () => {
-    const counts = filas.map((f) => {
-      const partes = draft[f.materialId] ?? CERO;
-      // Solo viaja el peso de una casilla que se TOCÓ: sin la clave el servidor conserva lo guardado.
-      const inUsePeso = pesoParaCerrar(pesos[f.materialId]?.inUse, f.carretesPrevios?.inUse, carretes);
-      const runningPeso = pesoParaCerrar(pesos[f.materialId]?.running, f.carretesPrevios?.running, carretes);
-      return {
-        materialId: f.materialId,
-        ...partes,
-        ...(inUsePeso ? { inUsePeso } : {}),
-        ...(runningPeso ? { runningPeso } : {}),
-      };
-    });
+    const counts = armarCierre(filas, draft, pesos, carretes);
     const rollos = counts.reduce((s, c) => s + stockTotal(c), 0);
     const colores = new Set(
       filas.filter((f) => stockTotal(draft[f.materialId] ?? CERO) > 0).map(claveDeColor),
@@ -966,14 +960,6 @@ export function StockTab() {
   );
 }
 
-interface Partes {
-  sealed: number;
-  inUse: number;
-  running: number;
-}
-
-const CERO: Partes = { sealed: 0, inUse: 0, running: 0 };
-
 /** Valores válidos del filtro de estado: '' = todas. */
 const ESTADOS = ['', 'ACTIVE', 'DISCONTINUED', 'SOLO_PEDIDO_ESPECIAL'];
 
@@ -988,84 +974,8 @@ function describirPartes(p: Partes): string {
   return partes.length ? partes.join(' · ') : '0 rollos';
 }
 
-const partesDe = (f: StockCountRow): Partes => ({ sealed: f.sealed, inUse: f.inUse, running: f.running });
-
 /** Tipo + color, como las filas de la hoja. */
 const claveDeColor = (f: StockCountRow) => [f.type, f.color].filter(Boolean).join(' ') || f.name;
-
-/**
- * El borrador del mes en este navegador. Además de las casillas, guarda con
- * qué reapertura estaba vigente cuando se escribió (`reopenedAt`): así, si el
- * mes se cerró y reabrió desde OTRO dispositivo mientras este quedaba con la
- * pestaña abierta, el borrador viejo no pisa las correcciones ya guardadas.
- */
-interface Borrador {
-  reopenedAt: string | null;
-  valores: Record<string, Partes>;
-  /** Pesos escritos de los rollos empezados. Ausente en borradores anteriores a esta pantalla. */
-  pesos?: PesosEscritos;
-}
-
-function esBorradorNuevo(x: unknown): x is Borrador {
-  return (
-    !!x &&
-    typeof x === 'object' &&
-    'valores' in x &&
-    'reopenedAt' in x &&
-    typeof (x as { valores: unknown }).valores === 'object'
-  );
-}
-
-/**
- * `reopenedAtVigente` es el `reopenedAt` que devuelve HOY `GET
- * /filament/stock/status` para este mes (null si nunca se reabrió). El
- * borrador solo sirve si coincide con esa marca:
- * - Formato viejo (objeto plano de partes, de antes de este cambio): no hay
- *   forma de saber con qué reapertura se escribió → se descarta.
- * - `reopenedAtVigente` no nulo y distinto del guardado (nulo o de una
- *   reapertura anterior): el mes se reabrió después de este borrador → hay
- *   correcciones más nuevas en la base, no se pisan.
- */
-function leerBorrador(clave: string, reopenedAtVigente: string | null): Borrador | null {
-  try {
-    const raw = localStorage.getItem(clave);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!esBorradorNuevo(parsed)) {
-      localStorage.removeItem(clave);
-      return null;
-    }
-    if (reopenedAtVigente !== null && parsed.reopenedAt !== reopenedAtVigente) {
-      localStorage.removeItem(clave);
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function guardarBorrador(
-  clave: string,
-  valores: Record<string, Partes>,
-  pesos: PesosEscritos,
-  reopenedAt: string | null,
-) {
-  try {
-    const borrador: Borrador = { reopenedAt, valores, pesos };
-    localStorage.setItem(clave, JSON.stringify(borrador));
-  } catch {
-    // Sin almacenamiento (modo privado, cuota): el borrador queda solo en memoria.
-  }
-}
-
-function borrarBorrador(clave: string) {
-  try {
-    localStorage.removeItem(clave);
-  } catch {
-    // Idem: no hay nada que borrar.
-  }
-}
 
 /** Una fecha guardada (ISO) → `'01/09/2026'`, en la zona del negocio. */
 function fechaNegocio(iso: string): string {
@@ -1098,245 +1008,6 @@ const CASILLAS_ABIERTAS: { clave: Casilla; etiqueta: string }[] = [
   { clave: 'inUse', etiqueta: 'En uso' },
   { clave: 'running', etiqueta: 'Por acabarse' },
 ];
-
-/** Qué dice la previa debajo de la casilla del peso. Solo texto: el cálculo es de `leerCasilla`. */
-function textoDeLectura(l: LecturaDeCasilla): { texto: string; tono: 'ok' | 'aviso' } | null {
-  if (l.estado === 'sin-rollos') return null;
-  if (l.estado === 'pesado') return { texto: `Quedan ${l.gramos} g de filamento.`, tono: 'ok' };
-  if (l.motivo === 'bajo-el-carrete')
-    return {
-      texto: 'La balanza marca menos que el carrete: revisa el carrete elegido. Así queda sin pesar y vale 0.',
-      tono: 'aviso',
-    };
-  if (l.motivo === 'sin-carrete')
-    return { texto: 'Sin pesar: elige en qué carrete está para restarlo. Vale 0.', tono: 'aviso' };
-  return { texto: 'Sin pesar: vale 0 en el inventario.', tono: 'aviso' };
-}
-
-/**
- * EL PESO DE UN ROLLO EMPEZADO. Se pesa en la balanza y se resta el carrete: lo
- * que queda es el filamento. Nada se estima: sin peso, o sin carrete, el rollo
- * vale 0 y queda marcado «sin pesar» antes de cerrar.
- *
- * ⚠️ El carrete viene preseleccionado SOLO si el mes pasado se pesó esa misma
- * ficha con uno (`previo`). No se deduce de la compra: «con carrete» / «recarga»
- * casi nunca está dicho, y rellenarlo con una suposición es lo que esta
- * pantalla viene a sacar. La primera vez se elige a mano.
- *
- * Los gramos que se muestran son una PREVIA para que un carrete equivocado se
- * note al escribir: no viajan ni se guardan; el número final lo calcula el servidor.
- */
-function PesoDelRollo({
-  etiqueta,
-  ficha,
-  rollos,
-  escrito,
-  previo,
-  carretes,
-  carretesFallo,
-  disabled,
-  onChange,
-}: {
-  etiqueta: string;
-  ficha: string;
-  rollos: number;
-  escrito: PesoEscrito | undefined;
-  previo: string | null | undefined;
-  carretes: readonly TipoDeCarrete[];
-  carretesFallo: boolean;
-  disabled: boolean;
-  onChange: (patch: Partial<PesoEscrito>) => void;
-}) {
-  if (rollos <= 0) return null;
-  const lectura = leerCasilla(rollos, escrito, previo, carretes);
-  const mensaje = textoDeLectura(lectura);
-  const hayBalanza = (escrito?.balanza ?? 0) > 0;
-  return (
-    <div className="mt-3 space-y-1.5 rounded-lg border border-border/40 bg-background/40 p-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Peso en balanza (g) · {etiqueta}
-        </span>
-        <NumberInput
-          aria-label={`Peso en balanza (g) · ${etiqueta} · ${ficha}`}
-          className="h-8 w-24 text-right tabular-nums"
-          min={0}
-          step={1}
-          value={escrito?.balanza ?? 0}
-          disabled={disabled}
-          // Entero: la columna es Int. Redondear acá (y no solo al cerrar) hace que la previa
-          // diga lo mismo que se va a guardar.
-          onChange={(n) => onChange({ balanza: Math.max(0, Math.round(n)) })}
-        />
-      </div>
-      {hayBalanza && (
-        <Select
-          aria-label={`¿En qué carrete está? · ${etiqueta} · ${ficha}`}
-          value={carreteEfectivo(escrito, previo, carretes)}
-          disabled={disabled}
-          onChange={(e) => onChange({ carrete: e.target.value })}
-        >
-          <option value="">¿En qué carrete está?</option>
-          {carretes.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nombre} · {t.gramos} g
-            </option>
-          ))}
-          <option value={SIN_CARRETE}>Sin carrete</option>
-        </Select>
-      )}
-      {hayBalanza && carretes.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          {carretesFallo
-            ? 'No se pudieron cargar los tipos de carrete.'
-            : 'Aún no registraste ningún tipo de carrete: se agregan en Configuración → Filamento.'}
-        </p>
-      )}
-      {rollos > 1 && (
-        <p className="text-xs text-muted-foreground">
-          Hay {rollos} rollos aquí y la balanza pesa uno: los demás cuentan sin pesar.
-        </p>
-      )}
-      {mensaje && (
-        <p
-          className={cn(
-            'text-xs',
-            mensaje.tono === 'ok' ? 'font-medium text-success' : 'text-brand-yellow-ink',
-          )}
-        >
-          {mensaje.texto}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * Una casilla con − / +: contar rollos es sumar de a uno, y con botones grandes
- * no hace falta apuntar al campo (en el teléfono, sobre todo). Debajo, lo que
- * tenía esa MISMA casilla el mes anterior.
- */
-function Contador({
-  etiqueta,
-  ficha,
-  value,
-  antes,
-  mesCorto,
-  disabled,
-  onChange,
-}: {
-  etiqueta: string;
-  ficha: string;
-  value: number;
-  antes: number | null;
-  mesCorto: string;
-  disabled: boolean;
-  onChange: (n: number) => void;
-}) {
-  const boton =
-    'grid h-9 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-brand-blue/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-30';
-  return (
-    <div className="min-w-0">
-      <div className="mb-1 truncate text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        {etiqueta}
-      </div>
-      <div
-        className={cn(
-          'flex items-center rounded-lg border border-border/60 bg-background/60',
-          value > 0 && 'border-brand-blue-bright/50',
-        )}
-      >
-        {!disabled && (
-          <button
-            type="button"
-            className={boton}
-            disabled={value <= 0}
-            onClick={() => onChange(value - 1)}
-            aria-label={`Restar uno · ${etiqueta} · ${ficha}`}
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-        )}
-        <NumberInput
-          className="h-9 min-w-0 flex-1 border-0 bg-transparent px-0 text-center font-semibold tabular-nums shadow-none focus-visible:ring-0"
-          min={0}
-          value={value}
-          disabled={disabled}
-          onChange={(n) => onChange(Math.max(0, Math.round(n)))}
-          aria-label={`${etiqueta} · ${ficha}`}
-          placeholder="0"
-        />
-        {!disabled && (
-          <button
-            type="button"
-            className={boton}
-            onClick={() => onChange(value + 1)}
-            aria-label={`Sumar uno · ${etiqueta} · ${ficha}`}
-          >
-            <Plus className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-      {antes !== null && (
-        <div className="mt-1 text-center text-[11px] tabular-nums text-muted-foreground">
-          {mesCorto} {antes}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Muestra del color del filamento, para encontrarlo de un vistazo. Es un DATO
- * (como los pines de Contactos), no parte de la paleta de la marca. Un color
- * que no está en la lista se ve como un círculo vacío.
- */
-const MUESTRAS: Record<string, string> = {
-  blanco: '#f4f4f0',
-  negro: '#141414',
-  gris: '#8a8f98',
-  plateado: 'linear-gradient(135deg,#e6e8eb,#9aa0a8)',
-  amarillo: '#f5cf1d',
-  'amarillo girasol': '#f7b500',
-  naranja: '#f07a1a',
-  dorado: 'linear-gradient(135deg,#f6d77a,#b8862b)',
-  cobre: 'linear-gradient(135deg,#e39a6b,#9c5221)',
-  rojo: '#d62828',
-  vinotinto: '#6d1426',
-  rosado: '#f39ab8',
-  magenta: '#d1238b',
-  morado: '#7b3fb0',
-  'aurora morado': 'linear-gradient(135deg,#7b3fb0,#3fb0a8)',
-  arandano: '#4b3a8c',
-  azul: '#1f5fd1',
-  'azul oscuro': '#14306b',
-  celeste: '#7cc6f2',
-  turquesa: '#1fb5ad',
-  verde: '#2e9e44',
-  'verde bosque': '#1e5b34',
-  marron: '#6b4226',
-  madera: '#a8774a',
-  arena: '#d8c39a',
-  biege: '#e3d3b5',
-  carne: '#f1c6a6',
-  marmol: 'linear-gradient(135deg,#f2f2f2,#bdbdbd 60%,#f2f2f2)',
-  arcoiris: 'conic-gradient(#e63946,#f4a261,#e9c46a,#2a9d8f,#457b9d,#9b5de5,#e63946)',
-};
-
-function Muestra({ color }: { color: string | null }) {
-  const fondo = color ? MUESTRAS[color.trim().toLowerCase()] : undefined;
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        // Anillo claro: el negro y el azul oscuro se perdían sobre el navy.
-        'mt-0.5 h-5 w-5 shrink-0 rounded-full ring-1 ring-white/30',
-        !fondo && 'border border-dashed border-muted-foreground',
-      )}
-      style={fondo ? { background: fondo } : undefined}
-    />
-  );
-}
 
 /**
  * CUÁNTO VALE EL FILAMENTO QUE QUEDA.
