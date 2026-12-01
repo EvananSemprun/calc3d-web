@@ -64,21 +64,32 @@ const FILAS = [
 function montar(
   filas = FILAS,
   cerrado = false,
-  { canClose = true, sinUso = [] as { materialId: string; name: string; brand: string | null; color: string | null }[] } = {},
+  {
+    canClose = true,
+    sinUso = [] as { materialId: string; name: string; brand: string | null; color: string | null }[],
+    anteriorCerrado = true,
+  } = {},
 ) {
   let cerradoAhora = cerrado;
+  // Como el servidor: reactivar una ficha la devuelve ACTIVE en el próximo GET.
+  let filasAhora = filas;
   mocks.post.mockImplementation(async () => {
     cerradoAhora = true;
     return { data: {} };
   });
-  mocks.patch.mockResolvedValue({ data: {} });
-  mocks.get.mockImplementation(async (url: string) => {
-    if (url === '/filament/stock') return { data: filas };
+  mocks.patch.mockImplementation(async (url: string) => {
+    const id = url.split('/')[2];
+    filasAhora = filasAhora.map((f) => (f.materialId === id ? { ...f, status: 'ACTIVE' as const } : f));
+    return { data: {} };
+  });
+  mocks.get.mockImplementation(async (url: string, config?: { params?: { month?: string } }) => {
+    if (url === '/filament/stock') return { data: filasAhora };
     if (url === '/filament/stock/status') {
+      const delAnterior = config?.params?.month === '2026-10';
       return {
         data: {
-          month: MES,
-          closed: cerradoAhora,
+          month: config?.params?.month ?? MES,
+          closed: delAnterior ? anteriorCerrado : cerradoAhora,
           closedAt: cerradoAhora ? '2026-11-30T12:00:00.000Z' : null,
           reopenedAt: null,
           canClose,
@@ -261,5 +272,43 @@ describe('ConteoRapido: el final del conteo', () => {
     expect(await screen.findByText(/Listo: noviembre cerrado/)).toBeTruthy();
     expect(await screen.findByText(/no se usa desde hace 3 meses/)).toBeTruthy();
     expect(localStorage.getItem(CLAVE)).toBeNull();
+  });
+});
+
+describe('ConteoRapido: lo que encontró la revisión final (2026-12-01)', () => {
+  it('«Cancelar» en «Otro…» descarta el peso escrito: no llega al borrador', async () => {
+    montar();
+    fireEvent.click(await screen.findByRole('button', { name: 'Otro…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar uno · En uso · PLA Amarillo' }));
+    fireEvent.change(screen.getByLabelText('Peso en balanza (g) · En uso · PLA Amarillo'), { target: { value: '750' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: '1 en uso' }));
+    expect(borrador().pesos?.m1?.inUse?.balanza ?? 0).toBe(0);
+  });
+
+  it('reactivar una ficha que vuelve ACTIVE en el refresco deja a la vista ESA ficha', async () => {
+    // «Azul» se ordena ENTRE Amarillo y Blanco: si el refresco la mete en su lugar, el
+    // índice queda apuntando a otra tarjeta.
+    const AZUL = fila({ materialId: 'm4', name: 'PLA Azul', color: 'Azul', status: 'DISCONTINUED' });
+    montar([...FILAS, AZUL]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Igual que el mes pasado' }));
+    await screen.findByRole('heading', { name: 'PLA Blanco' });
+    fireEvent.click(screen.getByRole('button', { name: '1 sin abrir' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sí, falta uno' }));
+    fireEvent.click(screen.getByRole('button', { name: /PLA Azul/ }));
+    await waitFor(() => expect(mocks.patch).toHaveBeenCalled());
+    // Deja que el refresco del stock llegue con la ficha ya ACTIVE.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.getByRole('heading', { name: 'PLA Azul' })).toBeTruthy();
+  });
+
+  it('con el mes anterior SIN cerrar no dice «no estaba en ese conteo»', async () => {
+    montar(FILAS, false, { anteriorCerrado: false });
+    fireEvent.click(await screen.findByRole('button', { name: 'Saltar' }));
+    await screen.findByRole('heading', { name: 'PLA Blanco' });
+    expect(screen.getByText(/Octubre no está cerrado: no hay con qué comparar/)).toBeTruthy();
+    expect(screen.queryByText(/no estaba en ese conteo/)).toBeNull();
   });
 });

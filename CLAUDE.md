@@ -928,6 +928,17 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
     Dashboard, que ahora enlaza al modo rápido y desde el ÚLTIMO día del mes dice «Te toca
     contar el filamento de …» (`alCierre`).
   - ⚠️ El guardián de tuteo marca «podrás» (-ás): se escribe «Se puede cerrar desde…».
+  - ⚠️ **Lo que corrigió la revisión final (2026-12-01)**, cada uno con su test:
+    - Los pesos de «Otro…» viven en `pesosOtro` hasta «Listo»: escritos directo en `pesos`,
+      «Cancelar» los dejaba y el próximo toque los guardaba (y el cierre los congelaba).
+    - Lo traído de vuelta queda AL FINAL aunque el refresco lo devuelva ACTIVE; si se
+      reordenaba en su lugar, el índice quedaba apuntando a OTRA ficha.
+    - Con el mes anterior sin cerrar la tarjeta dice «Octubre no está cerrado», no «no estaba
+      en ese conteo».
+    - El recordatorio del Dashboard: el descarte del último día tiene clave propia
+      (`AAAA-MM:cierre`), o callar el «te toca» del 30 escondía el atraso del 1 todo el mes; y
+      con VARIOS meses sin cerrar enlaza al MÁS VIEJO (cerrar el nuevo primero apagaba el aviso
+      y el viejo no se pedía nunca).
   - Verificado a 390×844 en local: contar con botones y con «Otro…» + peso, ver los mismos
     números en la tabla, resumen. **El cierre real no se probó en el navegador** (escribiría
     en la base local del dueño): lo cubre el test del cuerpo de `armarCierre`.

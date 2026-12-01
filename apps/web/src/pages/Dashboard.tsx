@@ -34,6 +34,8 @@ import {
 import {
   breakEvenProgress,
   conteoDeStockPendiente,
+  monthKey,
+  monthStart,
   equilibrioYCompromiso,
   lecturaDeHorasPendiente,
   cashChain,
@@ -1095,6 +1097,13 @@ interface Recordatorio extends PropsDeAviso {
  * true": así dura hasta que el mes cambie. Si volviera al recargar sería
  * ruido; si no volviera nunca, sería un aviso perdido.
  */
+/** `'2026-09'` → `'2026-10'` (en UTC, como el resto de los meses guardados). */
+function mesSiguiente(month: string): string {
+  const d = monthStart(month);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  return monthKey(d);
+}
+
 function useRecordatorioDeConteo(): Recordatorio | null {
   const { data } = useLastClosedStockMonth();
   const [descartado, setDescartado] = usePersistentState<string | null>(
@@ -1104,16 +1113,23 @@ function useRecordatorioDeConteo(): Recordatorio | null {
   // Mientras la consulta viaja no hay nada que decir: con `undefined` el aviso
   // no puede aparecer y tampoco se afirma que no haga falta.
   const pendiente = data ? conteoDeStockPendiente(data.month, todayKey()) : null;
-  if (!pendiente || descartado === pendiente.mes) return null;
+  // ⚠️ El descarte del ÚLTIMO día lleva su propia clave (revisión final, 2026-12-01): el
+  // "te toca" del 30 y el "falta contar" del 1 son el MISMO mes, y con una sola clave callar
+  // el primero escondía el atraso todo el mes siguiente.
+  const claveDescarte = pendiente ? (pendiente.alCierre ? `${pendiente.mes}:cierre` : pendiente.mes) : null;
+  if (!pendiente || descartado === claveDescarte) return null;
 
   const mes = labelMes(pendiente.mes);
+  // Con VARIOS meses sin cerrar el enlace va al MÁS VIEJO: cerrar primero el nuevo
+  // apagaría el aviso (el "último cerrado" pasaría a ser ese) y el viejo no se pediría nunca.
+  const aContar = pendiente.meses > 1 ? mesSiguiente(pendiente.ultimoCerrado) : pendiente.mes;
   return {
     clave: 'conteo',
     resumen: 'conteo de stock',
     // El mes pendiente viaja en el enlace: sin eso la pantalla abre en el mes
     // EN CURSO —que todavía no se puede cerrar— y hay que volver con la flecha.
     // Al modo «Contar una por una» (2026-11-30): es el que se usa en el teléfono.
-    to: `/filament/stock/rapido?mes=${pendiente.mes}`,
+    to: `/filament/stock/rapido?mes=${aContar}`,
     icono: <ClipboardList className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />,
     titulo: pendiente.alCierre && pendiente.meses === 1 ? (
       <>Te toca contar el filamento de {mes}.</>
@@ -1125,7 +1141,7 @@ function useRecordatorioDeConteo(): Recordatorio | null {
           {labelMes(pendiente.ultimoCerrado)}.
         </>
       ),
-    detalle: pendiente.alCierre ? (
+    detalle: pendiente.alCierre && pendiente.meses === 1 ? (
       <>
         Hoy es el último día del mes: ya se puede cerrar. Cuéntalo mirando el estante, de a una ficha.
       </>
@@ -1135,7 +1151,7 @@ function useRecordatorioDeConteo(): Recordatorio | null {
         qué hay que reponer. Cuéntalo mirando el estante.
       </>
     ),
-    onDescartar: () => setDescartado(pendiente.mes),
+    onDescartar: () => setDescartado(claveDescarte),
     descartarLabel: `Descartar el aviso del conteo de ${mes}`,
   };
 }

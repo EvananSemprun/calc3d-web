@@ -97,6 +97,9 @@ export function ConteoRapido() {
   const stockQuery = useFilamentStock(month);
   const filas = stockQuery.data ?? SIN_FILAS;
   const { data: estado } = useFilamentMonthStatus(month);
+  // Para no decir «no estaba en ese conteo» cuando lo que pasa es que el mes anterior
+  // todavía no se cerró (revisión final, 2026-12-01).
+  const { data: estadoAnterior } = useFilamentMonthStatus(previousMonth(month));
   const { data: carretesData, isError: carretesFallo } = useTiposDeCarrete();
   const carretes = carretesData ?? SIN_CARRETES;
   const cerrar = useCloseStockMonth();
@@ -111,6 +114,9 @@ export function ConteoRapido() {
   const [indice, setIndice] = useState(0);
   // «Otro…»: las tres cantidades a mano, antes de confirmarlas con «Listo».
   const [otro, setOtro] = useState<Partes | null>(null);
+  // Los pesos de «Otro…» viven aparte hasta «Listo» (revisión final): escritos directo en
+  // `pesos`, «Cancelar» los dejaba y el próximo toque los guardaba y el cierre los congelaba.
+  const [pesosOtro, setPesosOtro] = useState<PesosEscritos>({});
   // Fichas traídas de vuelta con «¿Hay algún rollo que no esté en la lista?»: se suman al
   // final AUNQUE el refresco las siga mostrando fuera del conteo, para no perder la tarjeta.
   const [extras, setExtras] = useState<string[]>([]);
@@ -132,7 +138,9 @@ export function ConteoRapido() {
   }, [clave, estado, stockQuery.data, cerradoAqui]);
 
   const tarjetas = useMemo(() => {
-    const base = fichasDelConteoRapido(filas);
+    // Lo traído de vuelta queda AL FINAL aunque el refresco ya lo devuelva ACTIVE: si se
+    // reordenara en su lugar, el índice quedaría apuntando a otra tarjeta (revisión final).
+    const base = fichasDelConteoRapido(filas).filter((f) => !extras.includes(f.materialId));
     const ya = new Set(base.map((f) => f.materialId));
     const sumadas = extras
       .filter((id) => !ya.has(id))
@@ -189,8 +197,8 @@ export function ConteoRapido() {
   };
   const responder = (f: StockCountRow, r: Respuesta) => guardar(f.materialId, partesDeRespuesta(r, f), pesos);
   const setPeso = (id: string, casilla: Casilla, patch: Partial<PesoEscrito>) => {
-    const previo = pesos[id]?.[casilla] ?? { balanza: 0, carrete: '' };
-    setPesos({ ...pesos, [id]: { ...pesos[id], [casilla]: { ...previo, ...patch } } });
+    const previo = pesosOtro[id]?.[casilla] ?? { balanza: 0, carrete: '' };
+    setPesosOtro({ ...pesosOtro, [id]: { ...pesosOtro[id], [casilla]: { ...previo, ...patch } } });
   };
   const irA = (i: number) => {
     setOtro(null);
@@ -366,7 +374,9 @@ export function ConteoRapido() {
             <p>
               {actual.previous
                 ? `Cerró ${mesAnterior}: ${describirPartes(actual.previous)}`
-                : `Sin dato de ${mesAnterior}: no estaba en ese conteo.`}
+                : estadoAnterior && !estadoAnterior.closed
+                  ? `${mesAnterior.charAt(0).toUpperCase()}${mesAnterior.slice(1)} no está cerrado: no hay con qué comparar.`
+                  : `Sin dato de ${mesAnterior}: no estaba en ese conteo.`}
             </p>
             {ABIERTAS.map(({ clave: c, etiqueta }) => {
               const g = actual.gramosPrevios?.[c];
@@ -411,7 +421,7 @@ export function ConteoRapido() {
                   etiqueta={etiqueta}
                   ficha={actual.name}
                   rollos={otro[c]}
-                  escrito={pesos[actual.materialId]?.[c]}
+                  escrito={pesosOtro[actual.materialId]?.[c]}
                   previo={actual.carretesPrevios?.[c]}
                   carretes={carretes}
                   carretesFallo={carretesFallo}
@@ -423,7 +433,7 @@ export function ConteoRapido() {
                 <Button variant="ghost" className="flex-1" onClick={() => setOtro(null)}>
                   Cancelar
                 </Button>
-                <Button variant="accent" className="flex-1" onClick={() => guardar(actual.materialId, otro, pesos)}>
+                <Button variant="accent" className="flex-1" onClick={() => guardar(actual.materialId, otro, pesosOtro)}>
                   Listo
                 </Button>
               </div>
@@ -441,7 +451,10 @@ export function ConteoRapido() {
                   {texto}
                 </Button>
               ))}
-              <Button size="lg" variant="outline" className="w-full" onClick={() => setOtro({ ...anotado })}>
+              <Button size="lg" variant="outline" className="w-full" onClick={() => {
+                  setOtro({ ...anotado });
+                  setPesosOtro(pesos);
+                }}>
                 Otro…
               </Button>
             </div>

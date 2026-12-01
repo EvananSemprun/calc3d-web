@@ -265,6 +265,31 @@ describe('Aviso: el ÚLTIMO día del mes ya toca contar (2026-11-30)', () => {
     expect(screen.getByText(/Hoy es el último día del mes: ya se puede cerrar/)).toBeInTheDocument();
   });
 
+  it('descartarlo el último día NO calla el atraso del día siguiente (revisión final)', async () => {
+    mocks.hoy.valor = '2026-11-30';
+    const primera = montar({ ultimoCierre: '2026-10' });
+    await primera.cargar();
+    fireEvent.click(screen.getByLabelText('Descartar el aviso del conteo de noviembre de 2026'));
+    primera.unmount();
+
+    // El 30 avisaba «te toca»; el 1 el mismo noviembre pasó a estar ATRASADO, y ese
+    // aviso es otro: callar el primero no puede esconder el segundo un mes entero.
+    mocks.hoy.valor = '2026-12-01';
+    const segunda = montar({ ultimoCierre: '2026-10' });
+    await segunda.cargar();
+    expect(screen.getByText('Falta contar el stock de noviembre de 2026.')).toBeInTheDocument();
+  });
+
+  it('con VARIOS meses sin cerrar enlaza al MÁS VIEJO (revisión final)', async () => {
+    mocks.hoy.valor = '2026-11-30';
+    const { cargar } = montar({ ultimoCierre: '2026-09' });
+    await cargar();
+    const aviso = screen.getByText(/Faltan 2 conteos de stock/);
+    // Cerrar noviembre primero escondería octubre para siempre: el «último cerrado»
+    // pasaría a ser noviembre y el aviso se apagaría.
+    expect(aviso.closest('a')).toHaveAttribute('href', '/filament/stock/rapido?mes=2026-10');
+  });
+
   it('el día anterior no avisa nada', async () => {
     mocks.hoy.valor = '2026-11-29';
     const { cargar } = montar({ ultimoCierre: '2026-10' });
@@ -430,7 +455,7 @@ describe('Los dos recordatorios se colapsan en un renglón', () => {
     expect(screen.getByText(/Faltan 2 conteos de stock/)).toBeInTheDocument();
     expect(screen.getByText(SIN_CONTEO).closest('a')).toHaveAttribute(
       'href',
-      '/filament/stock/rapido?mes=2026-10',
+      '/filament/stock/rapido?mes=2026-09',
     );
     expect(
       screen.getByText('Hace 51 días que no anotas las horas de tus impresoras.'),
@@ -558,7 +583,7 @@ describe('Los avisos conviven', () => {
     // Los dos a la vez, cada uno con su enlace.
     expect(screen.getByText(SIN_CONTEO).closest('a')).toHaveAttribute(
       'href',
-      '/filament/stock/rapido?mes=2026-10',
+      '/filament/stock/rapido?mes=2026-09',
     );
     expect(screen.getByText(/anotas las horas/).closest('a')).toHaveAttribute(
       'href',
