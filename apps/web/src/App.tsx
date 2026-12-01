@@ -40,7 +40,12 @@ const ContactsMapPage = lazy(() =>
 );
 import { SettingsPage } from '@/pages/Settings';
 import { CatalogPage } from '@/pages/Catalog';
-import { FilamentAnalysisPage, FilamentPurchasesPage, FilamentStockPage } from '@/pages/Filament';
+import {
+  FilamentAnalysisPage,
+  FilamentConteoRapidoPage,
+  FilamentPurchasesPage,
+  FilamentStockPage,
+} from '@/pages/Filament';
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -137,6 +142,7 @@ export function App() {
         {/* Filamento: tres páginas. `/filament` sola sigue andando (enlaces viejos). */}
         <Route path="/filament" element={<Navigate to="/filament/stock" replace />} />
         <Route path="/filament/stock" element={<FilamentStockPage />} />
+        <Route path="/filament/stock/rapido" element={<FilamentConteoRapidoPage />} />
         <Route path="/filament/compras" element={<FilamentPurchasesPage />} />
         <Route path="/filament/analisis" element={<FilamentAnalysisPage />} />
         {/* Materiales ya no tiene página (2026-09-14): la ficha vive en Stock del mes. */}

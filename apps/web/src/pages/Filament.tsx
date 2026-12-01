@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Disc3 } from 'lucide-react';
 import { AnalysisTab } from '@/features/filament/AnalysisTab';
+import { ConteoRapido } from '@/features/filament/ConteoRapido';
 import { PurchasesTab } from '@/features/filament/PurchasesTab';
 import { StockTab } from '@/features/filament/StockTab';
 
@@ -36,6 +37,18 @@ function FilamentShell({
       </div>
       {children}
     </div>
+  );
+}
+
+/**
+ * `/filament/stock/rapido` — el mismo conteo, de a una ficha por vez (2026-11-30): pensado
+ * para el teléfono, frente al estante. Comparte el borrador con `/filament/stock`.
+ */
+export function FilamentConteoRapidoPage() {
+  return (
+    <FilamentShell title="Contar una por una" description="Una ficha a la vez: toca lo que ves en el estante.">
+      <ConteoRapido />
+    </FilamentShell>
   );
 }
 
