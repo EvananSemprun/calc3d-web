@@ -80,7 +80,13 @@ const M1 = 'PLA Amarillo Creality';
 const M2 = 'PLA Blanco Bambu';
 
 function montar(
-  opts: { cerrado?: boolean; rollosSinPesar?: number; carretes?: typeof CARRETES; filas?: StockCountRow[] } = {},
+  opts: {
+    cerrado?: boolean;
+    rollosSinPesar?: number;
+    carretes?: typeof CARRETES;
+    filas?: StockCountRow[];
+    abiertosEstimados?: number;
+  } = {},
 ) {
   const cerrado = opts.cerrado ?? false;
   mocks.get.mockImplementation(async (url: string) => {
@@ -105,7 +111,14 @@ function montar(
         data: {
           month: '2026-10', totalRolls: 0, running: 0, consumption: null, purchased: 0, restock: [],
           pendingBrandCheck: 0, countedColors: 1, totalColors: 1, averagePurchased: 1,
-          valor: { sellados: 0, abiertosPesados: 0, total: 0, rollosSinPesar: 0, sinPrecio: 0 },
+          valor: {
+            sellados: 0,
+            abiertosPesados: 0,
+            abiertosEstimados: opts.abiertosEstimados ?? 0,
+            total: opts.abiertosEstimados ?? 0,
+            rollosSinPesar: 0,
+            sinPrecio: 0,
+          },
           complete: false,
         },
       };
@@ -250,19 +263,19 @@ describe('«Sin pesar», antes de cerrar', () => {
     await cargar();
 
     // m1 tiene dos rollos empezados y m2 uno: ninguno está pesado todavía.
-    expect(screen.getAllByText('Sin pesar: vale 0 en el inventario.')).toHaveLength(3);
+    expect(screen.getAllByText('Sin pesar: cuenta con su valor estimado.')).toHaveLength(3);
 
     pesar('En uso', M1, 1100); // con peso pero SIN carrete: sigue sin pesar, y dice por qué
-    expect(screen.getAllByText('Sin pesar: vale 0 en el inventario.')).toHaveLength(2);
+    expect(screen.getAllByText('Sin pesar: cuenta con su valor estimado.')).toHaveLength(2);
     expect(screen.getByText(/elige en qué carrete está/)).toBeInTheDocument();
   });
 
-  it('el botón de cerrar dice cuántos rollos empezados quedan sin pesar, y que valen 0', async () => {
+  it('el botón de cerrar dice cuántos rollos empezados quedan sin pesar, y que van con su estimado', async () => {
     montar();
     await cargar();
 
     expect(botonCerrar()).toHaveTextContent('3 sin pesar');
-    expect(screen.getByText(/3 rollos empezados sin pesar: valen 0/)).toBeInTheDocument();
+    expect(screen.getByText(/3 rollos empezados sin pesar: van con su valor estimado/)).toBeInTheDocument();
 
     pesar('En uso', M2, 900); // el carrete viene del mes pasado: queda pesado
     expect(botonCerrar()).toHaveTextContent('2 sin pesar');
@@ -271,7 +284,7 @@ describe('«Sin pesar», antes de cerrar', () => {
     expect(botonCerrar()).toHaveTextContent('2 sin pesar'); // con peso pero sin carrete: no cuenta
     elegirCarrete('En uso', M1, 'Plástico Bambu · 250 g');
     expect(botonCerrar()).toHaveTextContent('1 sin pesar');
-    expect(screen.getByText(/1 rollo empezado sin pesar: valen 0/)).toBeInTheDocument();
+    expect(screen.getByText(/1 rollo empezado sin pesar: van con su valor estimado/)).toBeInTheDocument();
   });
 
   // La balanza pesa UN rollo por casilla (así lo guarda el servidor): si hay dos, el otro vale 0.
@@ -300,7 +313,7 @@ describe('«Sin pesar», antes de cerrar', () => {
     elegirCarrete('Por acabarse', M1, 'Plástico Bambu · 250 g');
 
     expect(botonCerrar()).not.toHaveTextContent('sin pesar');
-    expect(screen.queryByText(/sin pesar: valen 0/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sin pesar: van con su valor estimado/)).not.toBeInTheDocument();
   });
 
   // El botón AVISA, no bloquea: un rollo sin pesar vale 0 (decisión del dueño) y hoy en
@@ -312,7 +325,7 @@ describe('«Sin pesar», antes de cerrar', () => {
 
     fireEvent.click(botonCerrar());
     const dialogo = await screen.findByRole('alertdialog');
-    expect(dialogo).toHaveTextContent('3 rollos empezados sin pesar valen 0 en el inventario');
+    expect(dialogo).toHaveTextContent('3 rollos empezados sin pesar van con su valor estimado en el inventario');
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar y cerrar' }));
 
     await waitFor(() => expect(mocks.post).toHaveBeenCalledTimes(1));
@@ -376,13 +389,24 @@ describe('Lo que viaja en el cierre', () => {
 
 describe('Con el mes cerrado', () => {
   it('no hay casillas de peso y dice cuántos rollos empezados quedaron sin pesar (el dato final del servidor)', async () => {
-    montar({ cerrado: true, rollosSinPesar: 4 });
+    montar({ cerrado: true, rollosSinPesar: 4, abiertosEstimados: 13 });
     await screen.findByText(/Cerrado el/);
     await act(async () => {});
 
-    expect(screen.getByText(/4 rollos empezados sin pesar: valen 0/)).toBeInTheDocument();
+    expect(screen.getByText(/4 rollos empezados sin pesar: van con su valor estimado/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Peso en balanza/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Guardar y cerrar/ })).not.toBeInTheDocument();
+  });
+
+  // ⚠️ Un cierre ANTERIOR a la fase 2 no tiene estimado: decir «van con su valor estimado»
+  // sobre un mes que los vale $0 es justo la mentira que se vio en septiembre (local).
+  it('un cierre VIEJO (sin estimado) dice que valen $0, no que van estimados', async () => {
+    montar({ cerrado: true, rollosSinPesar: 4, abiertosEstimados: 0 });
+    await screen.findByText(/Cerrado el/);
+    await act(async () => {});
+
+    expect(screen.getByText(/4 rollos empezados sin pesar: valen \$0/)).toBeInTheDocument();
+    expect(screen.queryByText(/van con su valor estimado/)).not.toBeInTheDocument();
   });
 
   it('con todo pesado no mete ese aviso', async () => {

@@ -227,7 +227,7 @@ export function ConteoRapido() {
       description:
         `Vas a cerrar ${mes} con ${plural(rollos, 'rollo', 'rollos')}. Las fichas que no anotaste quedan como están en el borrador (vacío = 0).` +
         (sinPesar > 0
-          ? ` ${plural(sinPesar, 'rollo empezado sin pesar vale', 'rollos empezados sin pesar valen')} 0 en el inventario.`
+          ? ` ${plural(sinPesar, 'rollo empezado sin pesar va', 'rollos empezados sin pesar van')} con su valor estimado en el inventario.`
           : '') +
         ' Después solo se corrige reabriendo el mes.',
       confirmLabel: 'Guardar y cerrar',

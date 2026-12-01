@@ -191,7 +191,16 @@ function explicacionDelAjuste(fila: FilaDeConsumoPorMes, ajuste: number): string
     // ⚠️ NO dice «por primera vez»: el crédito puede nacer MÁS DE UNA VEZ para el mismo
     // rollo (se pesa, queda un mes sin pesar, se vuelve a pesar — el camino 3 de la tabla
     // de historias). «Por primera vez» era falso a partir del segundo ciclo.
-    partes.push(plural(nuevos, 'rollo que estaba sin pesar se pesó', 'rollos que estaban sin pesar se pesaron'));
+    // ⚠️ Fase 2 (2026-12-01): «se pesó» dejó de alcanzar. La corrección nace también cuando un
+    // rollo sin valor se ESTIMA (el re-cierre de noviembre: 20 rollos que nadie pesó) o pasa de
+    // estimado a pesado o al revés. Decir «se pesaron» ahí afirmaría una balanza que no hubo.
+    partes.push(
+      plural(
+        nuevos,
+        'rollo cambió cómo se valúa (estaba sin valor, o pasó de estimado a pesado o al revés)',
+        'rollos cambiaron cómo se valúan (estaban sin valor, o pasaron de estimado a pesado o al revés)',
+      ),
+    );
   }
   if (liberados > 0) {
     // ⚠️ El paréntesis va DENTRO del plural: con un texto fijo, «1 rollo … gastó» se
@@ -203,15 +212,15 @@ function explicacionDelAjuste(fila: FilaDeConsumoPorMes, ajuste: number): string
       // mandaba a buscar un rollo terminado que sigue en el estante.
       plural(
         liberados,
-        'rollo ya pesado gastó parte de su valor (pesa menos, pasó a «por acabarse», se terminó o quedó sin pesar)',
-        'rollos ya pesados gastaron parte de su valor (pesan menos, pasaron a «por acabarse», se terminaron o quedaron sin pesar)',
+        'rollo con una corrección pendiente gastó parte de su valor (pesa menos, pasó a «por acabarse», se terminó o quedó sin valor)',
+        'rollos con una corrección pendiente gastaron parte de su valor (pesan menos, pasaron a «por acabarse», se terminaron o quedaron sin valor)',
       ),
     );
   }
   const cierre =
     ajuste > 0
-      ? 'ese valor ya se había contado como consumo cuando el rollo estaba sin pesar, así que vuelve al inventario y no baja el consumo de este mes. No lo leas como una venta.'
-      : 'ese valor ya se había contado como consumo antes, así que la baja del inventario no es un consumo nuevo. No lo cuentes dos veces.';
+      ? 'es una corrección de cómo se midió el filamento: ese valor ya se había contado como consumo, así que vuelve al inventario y no baja el consumo de este mes. No lo leas como una venta.'
+      : 'es una corrección de medición o un valor ya contado antes, así que no es un consumo nuevo de este mes. No lo cuentes dos veces.';
   // Sin contadores (no debería pasar con un ajuste ≠ 0) se dice solo lo cierto.
   return partes.length > 0 ? `${partes.join(' y ')}; ${cierre}` : cierre;
 }

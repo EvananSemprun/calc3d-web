@@ -942,6 +942,25 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
   - Verificado a 390×844 en local: contar con botones y con «Otro…» + peso, ver los mismos
     números en la tabla, resumen. **El cierre real no se probó en el navegador** (escribiría
     en la base local del dueño): lo cubre el test del cuerpo de `armarCierre`.
+- **ROLLOS ABIERTOS ESTIMADOS (fase 2, 2026-12-01, shared 0.110.0)**: un rollo empezado que
+  nadie pesó ya NO vale $0. El servidor lo estima (en uso 50 %, por acabarse 15 %) y CONGELA
+  los gramos al cerrar; acá no se calcula nada. Ver el `CLAUDE.md` de la API.
+  - **Configuración → Filamento → «Rollo empezado sin pesar»** (`RolloEstimadoCard`): la
+    pantalla trabaja en % y manda FRACCIÓN (`/100`); fuera de 0-100 no guarda. ⚠️ Los campos
+    no se dibujan hasta que cargan los ajustes: la carga pisaba lo tipeado antes (lo cazó el test).
+  - `ValorCard` muestra **Sellados · Abiertos pesados · Abiertos estimados** y dice «al
+    promedio de lo que pagaste» (decía «última compra», que era falso). No escribe el %: el mes
+    se valuó con el de SU cierre.
+  - ⚠️ **Un cierre VIEJO (anterior a la fase 2) tiene sus abiertos en $0**, y decir «van con
+    su valor estimado» sobre él es mentir (se vio en septiembre, local). `conEstimado(valor)`
+    (`abiertosEstimados > 0`) decide el texto del encabezado y de la tarjeta: con estimado,
+    «van con su valor estimado»; sin él, «valen $0 … reábrelo y vuelve a cerrarlo».
+  - Los textos de «sin pesar» (`PesoDelRollo`, botón de cerrar, confirmaciones) pasaron de
+    «vale 0» a «cuenta con su valor estimado».
+  - Análisis: el ajuste ya no dice «se pesó» (el re-cierre de noviembre ESTIMA 20 rollos):
+    «cambió cómo se valúa» / «con una corrección pendiente gastó parte de su valor».
+  - ⚠️ `Dashboard.resultado.spec.tsx` falla a veces con la suite entera en paralelo (el
+    `NumberTicker` no llega a `$200.00`); aislado pasa siempre. Preexistente.
 - ⚠️ `capitalize` de Tailwind pone mayúscula en CADA palabra ("Septiembre De
   2026"): para un mes en español va `first-letter:uppercase`.
 

@@ -32,6 +32,7 @@ import {
 } from '@/features/settings/useExchangeRates';
 import { CounterpartiesCard } from '@/features/cash/CounterpartiesCard';
 import { CashAccountsCard } from '@/features/cash/CashAccountsCard';
+import { RolloEstimadoCard } from '@/features/filament/RolloEstimadoCard';
 import { TiposDeCarreteCard } from '@/features/filament/TiposDeCarreteCard';
 import { useAuth } from '@/auth/AuthContext';
 import { monedaPorDefectoFantasma } from '@/features/settings/monedaFantasma';
@@ -308,6 +309,7 @@ function FilamentSettings() {
   return (
     <div className="space-y-5">
       <TiposDeCarreteCard />
+      <RolloEstimadoCard />
     </div>
   );
 }

@@ -59,6 +59,7 @@ const FILAS: StockCountRow[] = [
 const VALOR: ValorDelInventario = {
   sellados: 20,
   abiertosPesados: 0,
+  abiertosEstimados: 0,
   total: 20,
   // ⚠️ A propósito DISTINTO del que manda el estado del mes: la tarjeta tiene que leer el del
   // estado (un solo número por pantalla), y con valores iguales no se notaría de dónde sale.
@@ -142,35 +143,62 @@ describe('Valor del filamento que queda', () => {
     expect(screen.getByText(/Abiertos pesados \$0\.00/)).toBeInTheDocument();
   });
 
-  it('avisa cuántos rollos empezados no entran en el total', async () => {
-    const { cargar } = montar();
+  // Fase 2 (2026-12-01): un rollo abierto sin pesar va con su estimado, y la tarjeta lo
+  // separa de lo medido para que nadie lea un estimado como una balanza.
+  it('separa lo estimado de lo pesado: Sellados · Abiertos pesados · Abiertos estimados', async () => {
+    const { cargar } = montar({ valor: { ...VALOR, abiertosPesados: 4, abiertosEstimados: 13, total: 37 } });
     await cargar();
-    expect(screen.getByText(/6 rollo\(s\) empezado\(s\) todavía no se pueden pesar/)).toBeInTheDocument();
+    expect(screen.getByText('$37.00')).toBeInTheDocument();
+    expect(screen.getByText(/Abiertos estimados \$13\.00/)).toBeInTheDocument();
+  });
+
+  it('dice que el precio es el promedio PAGADO, no la última compra', async () => {
+    const { cargar, container } = montar();
+    await cargar();
+    expect(container.textContent ?? '').toMatch(/promedio de lo que pagaste/);
+    expect(container.textContent ?? '').not.toMatch(/última compra/);
+  });
+
+  it('avisa cuántos rollos empezados van con un estimado', async () => {
+    const { cargar } = montar({ valor: { ...VALOR, abiertosEstimados: 13, total: 33 } });
+    await cargar();
+    expect(screen.getByText(/6 rollo\(s\) empezado\(s\) van con un valor estimado/)).toBeInTheDocument();
   });
 
   // ⚠️ Un solo número de «sin pesar» por pantalla: el del estado del mes (el mismo del
   // encabezado). El `valor.rollosSinPesar` del resumen es otro cálculo del servidor.
   it('el número de la tarjeta es el del estado del mes, no el del resumen', async () => {
-    const { cargar, container } = montar({ sinPesar: 4 });
+    const { cargar, container } = montar({ sinPesar: 4, valor: { ...VALOR, abiertosEstimados: 13, total: 33 } });
     await cargar();
-    expect(screen.getByText(/4 rollo\(s\) empezado\(s\) todavía no se pueden pesar/)).toBeInTheDocument();
+    expect(screen.getByText(/4 rollo\(s\) empezado\(s\) van con un valor estimado/)).toBeInTheDocument();
     expect(container.textContent ?? '').not.toContain('99');
+  });
+
+  // Un cierre anterior a la fase 2: sus abiertos valen $0 y la tarjeta tiene que decirlo, con
+  // la salida (re-cerrar el mes para estimarlos, o pesarlos).
+  it('un cierre VIEJO (sin estimado) dice que valen $0 y cómo estimarlos', async () => {
+    const { cargar, container } = montar({ sinPesar: 6 });
+    await cargar();
+    expect(screen.getByText(/6 rollo\(s\) empezado\(s\) valen \$0/)).toBeInTheDocument();
+    expect(container.textContent ?? '').toMatch(/vuelve a cerrarlo/);
+    expect(screen.queryByText(/van con un valor estimado/)).not.toBeInTheDocument();
   });
 
   it('sin rollos sin pesar no mete ese aviso', async () => {
     const { cargar } = montar({ sinPesar: 0 });
     await cargar();
-    expect(screen.queryByText(/sin pesar|no se pueden pesar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sin pesar|valor estimado/)).not.toBeInTheDocument();
   });
 
-  // ⚠️ El que importa: impide que alguien devuelva las fracciones inventadas
-  // (un rango piso-techo o los porcentajes de «un rollo abierto vale la mitad»).
+  // ⚠️ Desde la fase 2 SÍ hay estimado (decisión del dueño, 2026-11-30), pero es UNO y
+  // congelado al cerrar: nada de rangos piso-techo. Y la tarjeta no escribe el % —el mes se
+  // valuó con el % de SU cierre, que puede no ser el de Configuración hoy—.
   it('NO muestra un rango ni un porcentaje', async () => {
     const { cargar, container } = montar();
     await cargar();
-    expect(screen.queryByText(/Estimado|entre \$/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/entre \$/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\d\s?%/)).not.toBeInTheDocument();
-    expect(container.textContent ?? '').not.toMatch(/Estimado|\d(\.\d)? %/);
+    expect(container.textContent ?? '').not.toMatch(/\d(\.\d)? %/);
   });
 
   it('avisa de los rollos que no pudo valorar', async () => {

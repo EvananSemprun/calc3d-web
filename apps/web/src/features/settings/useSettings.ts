@@ -22,6 +22,9 @@ export interface Settings {
   /** Nivel 3 del equilibrio: lo que se aparta al mes para reponer equipos. */
   equipmentReserve: number;
   productAlertMinMarginPct: number;
+  /** Fase 2 del conteo rápido: fracción del rollo que se estima por casilla abierta sin pesar. */
+  filamentoEstimadoEnUso: number;
+  filamentoEstimadoPorAcabarse: number;
   defaultRateLabel: string | null;
   protectionRateLabel: string | null;
   /** Cada cuánto conviene conciliar. Es un RECORDATORIO: no bloquea nada. */

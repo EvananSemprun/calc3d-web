@@ -4,8 +4,8 @@ import type { PesoMedido, TipoDeCarrete } from '@calc3d/shared';
  * EL PESO DE LOS ROLLOS EMPEZADOS, del lado de la pantalla.
  *
  * Un rollo «En uso» o «Por acabarse» se pesa en la balanza y se le resta el
- * carrete vacío: lo que queda es el filamento. Nada se estima (regla del
- * dueño): lo que no está medido vale 0 y se avisa.
+ * carrete vacío: lo que queda es el filamento. Lo que no está medido se avisa y
+ * va con su valor ESTIMADO, que calcula y congela el servidor al cerrar (fase 2).
  *
  * ⚠️ Lo que se guarda lo calcula el SERVIDOR (copia el peso del carrete del
  * catálogo y resta). Este archivo solo arma lo que se MANDA y una PREVIA para

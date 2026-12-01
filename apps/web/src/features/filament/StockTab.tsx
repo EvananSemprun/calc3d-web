@@ -341,8 +341,8 @@ export function StockTab() {
     notify.success(`Copiado lo de ${mesAnterior}: corrige lo que cambió`);
   };
 
-  // Rollos empezados que valdrían 0 si se cerrara AHORA, de todas las fichas (el cierre las guarda
-  // todas, estén visibles o no). Es un AVISO: cerrar sigue siendo posible, un rollo sin pesar vale 0.
+  // Rollos empezados sin pesar si se cerrara AHORA, de todas las fichas (el cierre las guarda
+  // todas, estén visibles o no). Es un AVISO: cerrar sigue siendo posible, van con su estimado.
   const sinPesar = useMemo(
     () => contarSinPesar(filas, (f) => draft[f.materialId] ?? CERO, pesos, carretes),
     [filas, draft, pesos, carretes],
@@ -357,7 +357,7 @@ export function StockTab() {
     const mes = etiquetaMes(month);
     const avisoSinPesar =
       sinPesar > 0
-        ? ` ${plural(sinPesar, 'rollo empezado sin pesar vale', 'rollos empezados sin pesar valen')} 0 en el inventario: nada se estima.`
+        ? ` ${plural(sinPesar, 'rollo empezado sin pesar va', 'rollos empezados sin pesar van')} con su valor estimado en el inventario: pesarlos lo hace exacto.`
         : '';
     const escondidas = filas.filter(esconderAgotada).length;
     const sinMostrar = filas.filter((f) => !esconderAgotada(f) && esconderFueraDeConteo(f)).length;
@@ -522,7 +522,8 @@ export function StockTab() {
               )}
               {estado.rollosSinPesar > 0 && (
                 <span className="text-xs text-brand-yellow-ink">
-                  {plural(estado.rollosSinPesar, 'rollo empezado sin pesar', 'rollos empezados sin pesar')}: valen 0
+                  {plural(estado.rollosSinPesar, 'rollo empezado sin pesar', 'rollos empezados sin pesar')}:{' '}
+                  {conEstimado(resumen?.valor) ? 'van con su valor estimado' : 'valen $0 (el mes se cerró sin estimarlos)'}
                 </span>
               )}
               <Button size="sm" variant="outline" onClick={reabrirMes} disabled={reabrir.isPending}>
@@ -548,8 +549,8 @@ export function StockTab() {
               </Button>
               {sinPesar > 0 && (
                 <p className="max-w-xs text-right text-xs text-brand-yellow-ink">
-                  {plural(sinPesar, 'rollo empezado sin pesar', 'rollos empezados sin pesar')}: valen 0.
-                  Puedes cerrar igual; para que cuenten, pésalos abajo.
+                  {plural(sinPesar, 'rollo empezado sin pesar', 'rollos empezados sin pesar')}: van con su valor estimado.
+                  Puedes cerrar igual; para que sea exacto, pésalos abajo.
                 </p>
               )}
               {!estado.canClose && (
@@ -1022,12 +1023,12 @@ const CASILLAS_ABIERTAS: { clave: Casilla; etiqueta: string }[] = [
 /**
  * CUÁNTO VALE EL FILAMENTO QUE QUEDA.
  *
- * ⚠️ Aquí NO se estima nada. Regla del dueño: ante la falta de un dato, vale 0
- * y se avisa. Un rollo sellado vale su precio entero; uno empezado vale lo que
- * se midió en la balanza, y si nadie lo pesó vale 0 y cuenta en el aviso de
- * «sin pesar». La versión anterior mostraba un rango «entre piso y techo» y
- * unos porcentajes por tipo de rollo: esas fracciones eran inventadas y NO deben
- * volver.
+ * Un rollo sellado vale su precio entero; uno empezado vale lo que se midió en la
+ * balanza, y si nadie lo pesó va con su valor ESTIMADO (fase 2, 2026-12-01, decisión
+ * del dueño): una fracción del rollo según la casilla, CONGELADA en gramos al cerrar.
+ * La tarjeta lo muestra APARTE de lo medido para que nadie lea un estimado como una
+ * balanza, y no escribe el %: el mes se valuó con el de SU cierre, que puede no ser el
+ * de Configuración hoy. Nada de rangos «entre piso y techo»: es UN estimado.
  *
  * ⚠️ `sinPesar` llega de `monthStatus.rollosSinPesar` (el mismo número que el
  * encabezado) y NO de `valor.rollosSinPesar`: dos cuentas del mismo dato, de dos
@@ -1040,6 +1041,15 @@ const CASILLAS_ABIERTAS: { clave: Casilla; etiqueta: string }[] = [
  * ⚠️ El texto va como hijo DIRECTO de cada <p>, sin <span> en medio: los
  * tests lo buscan con `getByText`, que solo ve los nodos de texto directos.
  */
+/**
+ * ¿Este mes cerrado tiene sus abiertos sin pesar ESTIMADOS? Un cierre anterior a la fase 2
+ * (o con la fracción en 0) los guardó sin estimado y los vale $0: decir «van con su valor
+ * estimado» sobre ese mes es mentir (se vio en septiembre, en la base local).
+ */
+function conEstimado(valor: ValorDelInventario | undefined): boolean {
+  return (valor?.abiertosEstimados ?? 0) > 0;
+}
+
 function ValorCard({ valor, sinPesar }: { valor: ValorDelInventario; sinPesar: number }) {
   const { money } = useMoney();
   return (
@@ -1056,18 +1066,25 @@ function ValorCard({ valor, sinPesar }: { valor: ValorDelInventario; sinPesar: n
         </div>
 
         <p className="mt-3 text-xs text-muted-foreground">
-          Sellados {money(valor.sellados)} · Abiertos pesados {money(valor.abiertosPesados)}
+          Sellados {money(valor.sellados)} · Abiertos pesados {money(valor.abiertosPesados)} ·
+          Abiertos estimados {money(valor.abiertosEstimados)}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Al precio de tu última compra de cada filamento: es lo que costaría reponerlo, no lo que
-          pagaste. Solo vale lo que está medido; lo que no, vale 0.
+          Al promedio de lo que pagaste por cada filamento. Los rollos empezados que no pesaste van
+          con un estimado según la casilla (en uso o por acabarse); el peso, si está, manda.
         </p>
-        {sinPesar > 0 && (
-          <p className="mt-2 text-xs text-brand-yellow-ink">
-            {sinPesar} rollo(s) empezado(s) todavía no se pueden pesar, así que no
-            entran en el total. Reabre el mes y escribe su «Peso en balanza (g)» para que cuenten.
-          </p>
-        )}
+        {sinPesar > 0 &&
+          (conEstimado(valor) ? (
+            <p className="mt-2 text-xs text-brand-yellow-ink">
+              {sinPesar} rollo(s) empezado(s) van con un valor estimado. Si quieres el número exacto,
+              reabre el mes y escribe su «Peso en balanza (g)».
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-brand-yellow-ink">
+              {sinPesar} rollo(s) empezado(s) valen $0: este mes se cerró sin estimarlos. Para que
+              cuenten, reábrelo y vuelve a cerrarlo, o escribe su «Peso en balanza (g)».
+            </p>
+          ))}
         {valor.sinPrecio > 0 && (
           <p className="mt-2 text-xs text-brand-yellow-ink">
             {valor.sinPrecio} rollo(s) sin precio: su ficha nunca se compró, así que no entran en el

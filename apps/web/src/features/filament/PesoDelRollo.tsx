@@ -9,18 +9,23 @@ function textoDeLectura(l: LecturaDeCasilla): { texto: string; tono: 'ok' | 'avi
   if (l.estado === 'pesado') return { texto: `Quedan ${l.gramos} g de filamento.`, tono: 'ok' };
   if (l.motivo === 'bajo-el-carrete')
     return {
-      texto: 'La balanza marca menos que el carrete: revisa el carrete elegido. Así queda sin pesar y vale 0.',
+      texto:
+        'La balanza marca menos que el carrete: revisa el carrete elegido. Así queda sin pesar y cuenta con su valor estimado.',
       tono: 'aviso',
     };
   if (l.motivo === 'sin-carrete')
-    return { texto: 'Sin pesar: elige en qué carrete está para restarlo. Vale 0.', tono: 'aviso' };
-  return { texto: 'Sin pesar: vale 0 en el inventario.', tono: 'aviso' };
+    return {
+      texto: 'Sin pesar: elige en qué carrete está para restarlo. Mientras, cuenta con su valor estimado.',
+      tono: 'aviso',
+    };
+  return { texto: 'Sin pesar: cuenta con su valor estimado.', tono: 'aviso' };
 }
 
 /**
  * EL PESO DE UN ROLLO EMPEZADO. Se pesa en la balanza y se resta el carrete: lo
- * que queda es el filamento. Nada se estima: sin peso, o sin carrete, el rollo
- * vale 0 y queda marcado «sin pesar» antes de cerrar.
+ * que queda es el filamento. Sin peso, o sin carrete, el rollo queda marcado «sin
+ * pesar» y va con su valor ESTIMADO (fase 2, 2026-12-01: una fracción del rollo según
+ * la casilla, que el servidor congela al cerrar). El peso, si está, manda.
  *
  * ⚠️ El carrete viene preseleccionado SOLO si el mes pasado se pesó esa misma
  * ficha con uno (`previo`). No se deduce de la compra: «con carrete» / «recarga»
