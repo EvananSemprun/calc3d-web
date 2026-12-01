@@ -217,8 +217,13 @@ function explicacionDelAjuste(fila: FilaDeConsumoPorMes, ajuste: number): string
       ),
     );
   }
+  // ⚠️ Con crédito CON SIGNO (fase 2), un ajuste positivo sin ninguna corrección nueva sale de
+  // LIBERAR una negativa: un estimado alto que al pesarse dio menos, y el rollo ya se gastó. Ahí
+  // nada vuelve al inventario: es consumo que el estimado había escondido (revisión final).
   const cierre =
-    ajuste > 0
+    ajuste > 0 && nuevos === 0
+      ? 'es consumo que un estimado alto había escondido: el rollo valía menos de lo estimado, y ese gasto se reconoce ahora. No es una compra.'
+      : ajuste > 0
       ? 'es una corrección de cómo se midió el filamento: ese valor ya se había contado como consumo, así que vuelve al inventario y no baja el consumo de este mes. No lo leas como una venta.'
       : 'es una corrección de medición o un valor ya contado antes, así que no es un consumo nuevo de este mes. No lo cuentes dos veces.';
   // Sin contadores (no debería pasar con un ajuste ≠ 0) se dice solo lo cierto.

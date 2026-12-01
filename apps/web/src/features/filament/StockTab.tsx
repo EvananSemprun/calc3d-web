@@ -522,8 +522,11 @@ export function StockTab() {
               )}
               {estado.rollosSinPesar > 0 && (
                 <span className="text-xs text-brand-yellow-ink">
-                  {plural(estado.rollosSinPesar, 'rollo empezado sin pesar', 'rollos empezados sin pesar')}:{' '}
-                  {conEstimado(resumen?.valor) ? 'van con su valor estimado' : 'valen $0 (el mes se cerró sin estimarlos)'}
+                  {plural(estado.rollosSinPesar, 'rollo empezado sin pesar', 'rollos empezados sin pesar')}
+                  {/* Solo con el resumen DEL MES CERRADO (`complete`): recién cerrado, el que llega
+                      primero puede ser el del mes abierto y diría «$0» de un mes estimado. */}
+                  {resumen?.complete &&
+                    (conEstimado(resumen.valor) ? ': van con su valor estimado' : ': valen $0 (el mes se cerró sin estimarlos)')}
                 </span>
               )}
               <Button size="sm" variant="outline" onClick={reabrirMes} disabled={reabrir.isPending}>

@@ -157,6 +157,21 @@ describe('Filamento → Análisis: la tabla mes a mes', () => {
     expect(screen.queryByTestId('ajuste-explicacion-2026-09')).toBeNull();
   });
 
+  // Revisión final (2026-12-01): con crédito CON SIGNO, un ajuste POSITIVO también sale de
+  // liberar una corrección NEGATIVA (un estimado alto que al pesarse dio menos, y el rollo se
+  // terminó). Ahí nada «vuelve al inventario»: el ajuste SUBE el consumo, es el gasto escondido.
+  it('un ajuste positivo que solo LIBERA una corrección no dice que algo vuelve al inventario', async () => {
+    montar([
+      fila({ mes: '2026-08', compras: 100, inventarioFinal: 30, consumo: 70 }),
+      fila({ mes: '2026-09', compras: 0, inventarioFinal: 28, consumo: 4, ajuste: 2, rollosConCreditoLiberado: 1 }),
+    ]);
+    const nota = (await screen.findByTestId('ajuste-explicacion-2026-09')).textContent ?? '';
+    expect(nota).not.toContain('vuelve al inventario');
+    expect(nota).not.toContain('no baja el consumo');
+    expect(nota).toContain('estimado');
+    expect(nota).toContain('se reconoce ahora');
+  });
+
   it('con varios rollos usa el plural y separa los que estrenaron crédito de los que lo liberaron', async () => {
     montar([
       fila({

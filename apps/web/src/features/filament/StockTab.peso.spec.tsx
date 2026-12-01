@@ -86,6 +86,7 @@ function montar(
     carretes?: typeof CARRETES;
     filas?: StockCountRow[];
     abiertosEstimados?: number;
+    resumenCompleto?: boolean;
   } = {},
 ) {
   const cerrado = opts.cerrado ?? false;
@@ -119,7 +120,8 @@ function montar(
             rollosSinPesar: 0,
             sinPrecio: 0,
           },
-          complete: false,
+          // Cerrado → el resumen es el del mes cerrado (salvo que el test diga lo contrario).
+          complete: opts.resumenCompleto ?? cerrado,
         },
       };
     }
@@ -406,6 +408,18 @@ describe('Con el mes cerrado', () => {
     await act(async () => {});
 
     expect(screen.getByText(/4 rollos empezados sin pesar: valen \$0/)).toBeInTheDocument();
+    expect(screen.queryByText(/van con su valor estimado/)).not.toBeInTheDocument();
+  });
+
+  // Revisión final: recién cerrado, el resumen que llega primero puede ser el del mes ABIERTO
+  // (sin estimado). Ahí el encabezado no afirma nada sobre el valor: ni «$0» ni «estimado».
+  it('mientras el resumen no es el del mes cerrado, no afirma cuánto valen', async () => {
+    montar({ cerrado: true, rollosSinPesar: 4, abiertosEstimados: 0, resumenCompleto: false });
+    await screen.findByText(/Cerrado el/);
+    await act(async () => {});
+
+    expect(screen.getByText(/4 rollos empezados sin pesar/)).toBeInTheDocument();
+    expect(screen.queryByText(/valen \$0/)).not.toBeInTheDocument();
     expect(screen.queryByText(/van con su valor estimado/)).not.toBeInTheDocument();
   });
 
