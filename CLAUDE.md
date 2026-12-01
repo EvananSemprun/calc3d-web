@@ -974,7 +974,7 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
   explica que «rollos/mes» no coincide con «Consumidos en el mes» (rollos enteros).
   - El pedido (aquí y en el diálogo de Compras) ya no dice «a un rollo»: «lo que te falta para
     un mes de consumo (mínimo un rollo)». La cantidad y el orden los decide `suggestRestockLines`.
-  - Tests: `StockTab.reposicion.spec.tsx`. ⚠️ Al escribir specs con regex desde Python, ``
+  - Tests: `StockTab.reposicion.spec.tsx`. ⚠️ Al escribir specs con regex desde Python, la secuencia barra invertida + b
     en un string normal es un BACKSPACE invisible: el test pasaba sin probar nada.
 - ⚠️ `capitalize` de Tailwind pone mayúscula en CADA palabra ("Septiembre De
   2026"): para un mes en español va `first-letter:uppercase`.
