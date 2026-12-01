@@ -1375,7 +1375,8 @@ function NuevaFactura({
           /* ⚠️ Es una PROPUESTA: hasta que no se toque Guardar no se escribe
              nada. Decirlo acá es lo que la vuelve usable sin miedo. */
           <p className="rounded-lg border border-brand-blue/40 bg-brand-blue/5 p-2 text-sm">
-            Se armó con el último cierre de stock, a un rollo por color y al último precio que
+            Se armó con el último cierre de stock: por color, lo que te falta para un mes según
+            lo que gastas (mínimo un rollo), y al último precio que
             pagaste.
             <span className="mt-1 block text-xs text-muted-foreground">
               {faltantes.length > 0 &&

@@ -966,6 +966,16 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
     una negativa) dice «consumo que un estimado alto había escondido», no «vuelve al
     inventario». Anotado: con casillas mezcladas (una estimada, otra en 0 % o sin precio) el
     texto dice «van con su valor estimado» para todas.
+- **REPOSICIÓN SEGÚN EL CONSUMO (fase 3, 2026-12-01, shared 0.111.0)**: cada color de la
+  lista trae `pronostico` del servidor y `RestockCard` dice «~3 rollos/mes · te quedan 1,6 ·
+  alcanza para ~16 días» (más «(según N meses)» si son menos de 3). Con pronóstico se calla el
+  «te quedan N» en rollos enteros (dos números para lo mismo). Agotado: no dice «te quedan» y,
+  si además no hubo consumo, no dice nada («sin consumo» se leía como «no lo usas»). El pie
+  explica que «rollos/mes» no coincide con «Consumidos en el mes» (rollos enteros).
+  - El pedido (aquí y en el diálogo de Compras) ya no dice «a un rollo»: «lo que te falta para
+    un mes de consumo (mínimo un rollo)». La cantidad y el orden los decide `suggestRestockLines`.
+  - Tests: `StockTab.reposicion.spec.tsx`. ⚠️ Al escribir specs con regex desde Python, ``
+    en un string normal es un BACKSPACE invisible: el test pasaba sin probar nada.
 - ⚠️ `capitalize` de Tailwind pone mayúscula en CADA palabra ("Septiembre De
   2026"): para un mes en español va `first-letter:uppercase`.
 

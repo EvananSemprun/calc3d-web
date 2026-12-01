@@ -1179,7 +1179,7 @@ function RestockCard({
               </Button>
               <p className="max-w-xs text-right text-xs text-muted-foreground">
                 {conPronostico
-                  ? `${propuesta.length === 1 ? 'Una línea' : `${propuesta.length} líneas`}, con lo que te falta para un mes de consumo (un rollo donde todavía no se puede calcular) y al último precio que pagaste.`
+                  ? `${propuesta.length === 1 ? 'Una línea' : `${propuesta.length} líneas`}, con lo que te falta para un mes de consumo (mínimo un rollo) y al último precio que pagaste.`
                   : propuesta.length === 1
                     ? 'Una línea, a un rollo y al último precio que pagaste.'
                     : `${propuesta.length} líneas, a un rollo cada una y al último precio que pagaste.`}
@@ -1218,7 +1218,7 @@ function RestockCard({
                           {g.status !== 'OUT' && !g.pronostico && ` · te ${g.total === 1 ? 'queda 1' : `quedan ${g.total}`}`}
                           {g.brands.length > 0 && ` · ${g.brands.join(', ')}`}
                         </div>
-                        {g.pronostico && (
+                        {g.pronostico && textoDelPronostico(g.pronostico, g.status === 'OUT') && (
                           <div className="text-xs text-foreground/80">{textoDelPronostico(g.pronostico, g.status === 'OUT')}</div>
                         )}
                       </li>
@@ -1234,7 +1234,9 @@ function RestockCard({
           compras más que el promedio ({promedio.toLocaleString('es', { maximumFractionDigits: 1 })}{' '}
           rollos por color, hasta el cierre del mes) y a los que les queda 1 rollo o menos. Los
           colores descontinuados no entran. El pedido se arma solo
-          con los dos primeros grupos: lo que conviene reponer lo decides tú.
+          con los dos primeros grupos: lo que conviene reponer lo decides tú. Los «rollos/mes»
+          cuentan cada rollo empezado por lo que le queda (en uso, más o menos la mitad), así
+          que no coinciden con «Consumidos en el mes», que cuenta rollos enteros.
         </p>
       </CardContent>
     </Card>
@@ -1247,11 +1249,16 @@ const unDecimal = (x: number) => x.toLocaleString('es', { maximumFractionDigits:
  * «~3 rollos/mes · te quedan 1,6 · alcanza para ~16 días» (fase 3). Lleva «~» porque el
  * pronóstico SUBESTIMA (un rollo en uso que no se pesó entre dos cierres aporta 0), y dice
  * con cuántos meses se calculó si son menos de 3. Un color agotado no dice «te quedan».
+ * null = no hay nada útil que decir.
  */
-function textoDelPronostico(p: PronosticoDeColor, agotado: boolean): string {
+function textoDelPronostico(p: PronosticoDeColor, agotado: boolean): string | null {
   const meses = p.meses === 1 ? '1 mes' : `${p.meses} meses`;
   if (p.porMes <= 0) {
-    return p.meses === 1 ? 'Sin consumo el último mes' : `Sin consumo en los últimos ${meses}`;
+    // Agotado y sin consumo: no hubo QUÉ gastar. «Sin consumo» se leería como «no lo
+    // usas» (se vio en la base local con el PLA Negro, 8 rollos comprados).
+    if (agotado) return null;
+    const sin = p.meses === 1 ? 'Sin consumo el último mes' : `Sin consumo en los últimos ${meses}`;
+    return `${sin} · te ${p.quedan === 1 ? 'queda' : 'quedan'} ${unDecimal(p.quedan)}`;
   }
   const partes = [`~${unDecimal(p.porMes)} ${p.porMes === 1 ? 'rollo' : 'rollos'}/mes`];
   if (!agotado) {

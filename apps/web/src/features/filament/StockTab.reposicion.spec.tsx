@@ -174,7 +174,7 @@ describe('Hay que reponer — con el pronóstico', () => {
       restock: [grupo({ pronostico: { porMes: 0, meses: 2, quedan: 1, dias: null } })],
     });
     await cargar();
-    expect(container.textContent ?? '').toMatch(/Sin consumo en los últimos 2 meses/);
+    expect(container.textContent ?? '').toMatch(/Sin consumo en los últimos 2 meses · te queda 1/);
   });
 
   it('el pedido avisa que cubre un mes de consumo', async () => {
@@ -186,13 +186,24 @@ describe('Hay que reponer — con el pronóstico', () => {
   });
 });
 
+describe('Hay que reponer — agotado y sin consumo', () => {
+  it('no dice «sin consumo»: no había qué gastar', async () => {
+    const { cargar, container } = montar({
+      restock: [grupo({ status: 'OUT', total: 0, running: 0, pronostico: { porMes: 0, meses: 1, quedan: 0, dias: null } })],
+    });
+    await cargar();
+    expect(container.textContent ?? '').toMatch(/PLA Amarillo/);
+    expect(container.textContent ?? '').not.toMatch(/Sin consumo/);
+  });
+});
+
 describe('Hay que reponer — sin pronóstico (como antes)', () => {
   it('sigue con los rollos enteros y el rollo fijo del pedido', async () => {
     const { cargar, container } = montar({ restock: [grupo()] });
     await cargar();
     const texto = container.textContent ?? '';
     expect(texto).toMatch(/te quedan 3/);
-    expect(texto).not.toMatch(/rollos\/mes/);
+    expect(texto).not.toMatch(/~[\d,]+ rollos?\/mes/);
     expect(screen.getByText(/a un rollo y al último precio que pagaste/)).toBeInTheDocument();
   });
 });
