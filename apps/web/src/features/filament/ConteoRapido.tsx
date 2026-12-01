@@ -1,17 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Check, SkipForward } from 'lucide-react';
-import { previousMonth, stockTotal, type StockCountRow, type TipoDeCarrete } from '@calc3d/shared';
-import { Button, Card, CardContent, TableSkeleton } from '@/components/ui';
+import { ArrowLeft, Check, PackagePlus, SkipForward } from 'lucide-react';
+import {
+  ETIQUETA_DE_ESTADO,
+  entraEnConteo,
+  previousMonth,
+  stockTotal,
+  type StockCountRow,
+  type TipoDeCarrete,
+} from '@calc3d/shared';
+import { Button, Card, CardContent, Input, TableSkeleton } from '@/components/ui';
+import { useConfirm } from '@/components/overlays';
+import { notify } from '@/components/toast';
+import { apiErrorMessage } from '@/lib/api';
+import { plural } from '@/lib/plural';
 import { currentMonthKey } from '@/lib/today';
-import { cn } from '@/lib/utils';
-import { useFilamentMonthStatus, useFilamentStock, useTiposDeCarrete } from '@/features/filament/api';
-import { CERO, claveDeBorrador, guardarBorrador, leerBorrador, partesDe, type Partes } from './borrador';
+import {
+  useCloseStockMonth,
+  useFilamentMonthStatus,
+  useFilamentStock,
+  useSetMaterialStatus,
+  useTiposDeCarrete,
+} from '@/features/filament/api';
+import {
+  CERO,
+  armarCierre,
+  borrarBorrador,
+  claveDeBorrador,
+  guardarBorrador,
+  leerBorrador,
+  partesDe,
+  type Partes,
+} from './borrador';
 import { Contador } from './Contador';
 import { Muestra } from './Muestra';
 import { PesoDelRollo } from './PesoDelRollo';
-import { sembrarPesos, type Casilla, type PesoEscrito, type PesosEscritos } from './peso';
-import { fichasDelConteoRapido, partesDeRespuesta, type Respuesta } from './respuestas';
+import { contarSinPesar, sembrarPesos, type Casilla, type PesoEscrito, type PesosEscritos } from './peso';
+import { cambiosFrenteAlAnterior, fichasDelConteoRapido, partesDeRespuesta, type Respuesta } from './respuestas';
+import { SugerirDescontinuar } from './SugerirDescontinuar';
 
 /**
  * CONTAR UNA POR UNA (2026-11-30, pedido del dueño). El 30/11 cerró noviembre
@@ -34,6 +60,9 @@ function nombreDelMes(month: string): string {
   return new Date(Date.UTC(a, m - 1, 15)).toLocaleDateString('es-VE', { month: 'long', timeZone: 'UTC' });
 }
 
+/** `'2026-11-30'` → `'30/11'`. */
+const diaCorto = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+
 /** `{sealed: 1, running: 2}` → `'1 sin abrir · 2 por acabarse'`; todo en 0 → `'0 rollos'`. */
 function describirPartes(p: Partes): string {
   const partes = [
@@ -54,6 +83,8 @@ const ABIERTAS: { clave: Casilla; etiqueta: string }[] = [
   { clave: 'running', etiqueta: 'Por acabarse' },
 ];
 
+const ENLACE = 'text-sm font-medium text-brand-yellow-ink underline-offset-2 hover:underline';
+
 export function ConteoRapido() {
   const [searchParams] = useSearchParams();
   const mesPedido = searchParams.get('mes');
@@ -68,6 +99,9 @@ export function ConteoRapido() {
   const { data: estado } = useFilamentMonthStatus(month);
   const { data: carretesData, isError: carretesFallo } = useTiposDeCarrete();
   const carretes = carretesData ?? SIN_CARRETES;
+  const cerrar = useCloseStockMonth();
+  const reactivar = useSetMaterialStatus();
+  const confirm = useConfirm();
   const clave = claveDeBorrador(month);
 
   const [draft, setDraft] = useState<Record<string, Partes>>({});
@@ -77,35 +111,65 @@ export function ConteoRapido() {
   const [indice, setIndice] = useState(0);
   // «Otro…»: las tres cantidades a mano, antes de confirmarlas con «Listo».
   const [otro, setOtro] = useState<Partes | null>(null);
+  // Fichas traídas de vuelta con «¿Hay algún rollo que no esté en la lista?»: se suman al
+  // final AUNQUE el refresco las siga mostrando fuera del conteo, para no perder la tarjeta.
+  const [extras, setExtras] = useState<string[]>([]);
+  const [fase, setFase] = useState<'pregunta' | 'eligiendo' | 'resumen'>('pregunta');
+  const [busqueda, setBusqueda] = useState('');
+  // Recién cerrado DESDE ACÁ: manda sobre «el mes ya está cerrado», que es lo que dice el
+  // estado apenas se refresca, y deja ver la sugerencia de descontinuar.
+  const [cerradoAqui, setCerradoAqui] = useState(false);
 
   // El borrador arranca igual que en la tabla: lo de este navegador o, si no hay, lo
   // que tiene la base (un mes reabierto trae sus números y sus pesos).
   useEffect(() => {
-    if (!estado || !stockQuery.data) return;
+    if (!estado || !stockQuery.data || cerradoAqui) return;
     const guardado = estado.closed ? null : leerBorrador(clave, estado.reopenedAt);
     setDraft(guardado?.valores ?? Object.fromEntries(stockQuery.data.map((f) => [f.materialId, partesDe(f)])));
     setPesos(guardado?.pesos ?? sembrarPesos(stockQuery.data));
     setRespondidas(guardado?.respondidas ?? []);
     setListo(true);
-  }, [clave, estado, stockQuery.data]);
+  }, [clave, estado, stockQuery.data, cerradoAqui]);
 
-  const tarjetas = useMemo(() => fichasDelConteoRapido(filas), [filas]);
+  const tarjetas = useMemo(() => {
+    const base = fichasDelConteoRapido(filas);
+    const ya = new Set(base.map((f) => f.materialId));
+    const sumadas = extras
+      .filter((id) => !ya.has(id))
+      .map((id) => filas.find((f) => f.materialId === id))
+      .filter((f): f is StockCountRow => !!f);
+    return [...base, ...sumadas];
+  }, [filas, extras]);
   const actual = tarjetas[indice] as StockCountRow | undefined;
 
   if (!listo || !estado) return <TableSkeleton rows={4} />;
+
+  if (cerradoAqui) {
+    return (
+      <div className="mx-auto max-w-md space-y-4">
+        <Card>
+          <CardContent className="space-y-2 p-5">
+            <p className="flex items-center gap-2 font-medium text-success">
+              <Check className="h-5 w-5" aria-hidden />
+              <span>Listo: {mes} cerrado.</span>
+            </p>
+            <Link to={`/filament/stock?mes=${month}`} className={ENLACE}>
+              Ver el stock del mes
+            </Link>
+          </CardContent>
+        </Card>
+        <SugerirDescontinuar month={month} />
+      </div>
+    );
+  }
 
   if (estado.closed) {
     return (
       <Card>
         <CardContent className="space-y-3 p-5">
           <p className="font-medium">El conteo de {mes} ya está cerrado.</p>
-          <p className="text-sm text-muted-foreground">
-            Para corregirlo hay que reabrir el mes desde la tabla.
-          </p>
-          <Link
-            to={`/filament/stock?mes=${month}`}
-            className="inline-block text-sm font-medium text-brand-yellow-ink underline-offset-2 hover:underline"
-          >
+          <p className="text-sm text-muted-foreground">Para corregirlo hay que reabrir el mes desde la tabla.</p>
+          <Link to={`/filament/stock?mes=${month}`} className={`inline-block ${ENLACE}`}>
             Ver el stock del mes
           </Link>
         </CardContent>
@@ -130,7 +194,49 @@ export function ConteoRapido() {
   };
   const irA = (i: number) => {
     setOtro(null);
+    setFase('pregunta');
     setIndice(Math.max(0, i));
+  };
+  const traerDeVuelta = (f: StockCountRow) => {
+    // Una descontinuada o «solo pedido especial» vuelve a ACTIVE: si tiene rollos, se
+    // maneja. Una agotada ya es ACTIVE y solo se suma.
+    if (!entraEnConteo(f.status)) {
+      reactivar.mutate(
+        { id: f.materialId, status: 'ACTIVE' },
+        { onError: (e) => notify.error('No se pudo reactivar la ficha', apiErrorMessage(e)) },
+      );
+    }
+    setExtras([...extras, f.materialId]);
+    setBusqueda('');
+    irA(tarjetas.length);
+  };
+  const cerrarMes = async () => {
+    const counts = armarCierre(filas, draft, pesos, carretes);
+    const rollos = counts.reduce((s, c) => s + stockTotal(c), 0);
+    const sinPesar = contarSinPesar(filas, (f) => draft[f.materialId] ?? CERO, pesos, carretes);
+    const ok = await confirm({
+      title: `¿Cerrar ${mes}?`,
+      description:
+        `Vas a cerrar ${mes} con ${plural(rollos, 'rollo', 'rollos')}. Las fichas que no anotaste quedan como están en el borrador (vacío = 0).` +
+        (sinPesar > 0
+          ? ` ${plural(sinPesar, 'rollo empezado sin pesar vale', 'rollos empezados sin pesar valen')} 0 en el inventario.`
+          : '') +
+        ' Después solo se corrige reabriendo el mes.',
+      confirmLabel: 'Guardar y cerrar',
+    });
+    if (!ok) return;
+    cerrar.mutate(
+      { month, counts },
+      {
+        onSuccess: () => {
+          borrarBorrador(clave);
+          setCerradoAqui(true);
+          notify.success(`Stock de ${mes} cerrado`);
+        },
+        // El borrador NO se borra: si el cierre falla, lo contado sigue ahí.
+        onError: (e) => notify.error('No se pudo cerrar el mes', apiErrorMessage(e)),
+      },
+    );
   };
 
   const encabezado = (
@@ -138,24 +244,90 @@ export function ConteoRapido() {
       <p className="text-sm text-muted-foreground">
         Contando <span className="font-semibold text-foreground">{mes}</span>
       </p>
-      <Link to={`/filament/stock?mes=${month}`} className="text-sm text-brand-yellow-ink underline-offset-2 hover:underline">
+      <Link to={`/filament/stock?mes=${month}`} className={ENLACE}>
         Ver en la tabla
       </Link>
     </div>
   );
 
   if (!actual) {
+    const fuera = filas
+      .filter((f) => !tarjetas.some((t) => t.materialId === f.materialId))
+      .filter((f) => `${f.name} ${f.brand ?? ''}`.toLowerCase().includes(busqueda.trim().toLowerCase()));
     return (
       <div className="mx-auto max-w-md space-y-4">
         {encabezado}
-        <Card>
-          <CardContent className="space-y-3 p-5">
-            <p className="font-medium">Terminaste las {tarjetas.length} fichas.</p>
-            <Button variant="outline" onClick={() => irA(tarjetas.length - 1)}>
-              <ArrowLeft className="h-4 w-4" /> Atrás
-            </Button>
-          </CardContent>
-        </Card>
+        {fase === 'resumen' ? (
+          <Resumen
+            mes={mes}
+            tarjetas={tarjetas}
+            filas={filas}
+            draft={draft}
+            respondidas={respondidas}
+            puedeCerrar={estado.canClose && !cerrar.isPending}
+            cerrarDesde={estado.closableFrom}
+            onIrA={irA}
+            onCerrar={cerrarMes}
+          />
+        ) : fase === 'eligiendo' ? (
+          <Card>
+            <CardContent className="space-y-3 p-5">
+              <p className="font-medium">¿Cuál es?</p>
+              <Input
+                aria-label="Buscar ficha"
+                placeholder="Buscar por nombre o marca"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+              <ul className="max-h-80 space-y-1 overflow-y-auto">
+                {fuera.map((f) => (
+                  <li key={f.materialId}>
+                    <button
+                      type="button"
+                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={() => traerDeVuelta(f)}
+                    >
+                      <Muestra color={f.color} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{f.name}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {[f.brand, entraEnConteo(f.status) ? 'Se acabó el mes pasado' : ETIQUETA_DE_ESTADO[f.status]]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {fuera.length === 0 && <p className="text-sm text-muted-foreground">No hay otras fichas con ese nombre.</p>}
+              <Button variant="ghost" onClick={() => setFase('pregunta')}>
+                <ArrowLeft className="h-4 w-4" /> Volver
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="space-y-3 p-5">
+              <p className="font-medium">¿Hay algún rollo que no esté en la lista?</p>
+              <div className="grid gap-2">
+                <Button size="lg" variant="accent" onClick={() => setFase('resumen')}>
+                  No, seguir
+                </Button>
+                <Button size="lg" variant="outline" onClick={() => setFase('eligiendo')}>
+                  Sí, falta uno
+                </Button>
+              </div>
+              <Link to="/filament/compras" className={`flex items-center gap-2 ${ENLACE}`}>
+                <PackagePlus className="h-4 w-4" aria-hidden />
+                Es un filamento nuevo: regístralo como compra
+              </Link>
+              <Button variant="ghost" onClick={() => irA(tarjetas.length - 1)}>
+                <ArrowLeft className="h-4 w-4" /> Atrás
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </div>
     );
   }
@@ -263,7 +435,7 @@ export function ConteoRapido() {
                   key={r}
                   size="lg"
                   variant={r === 'igual' || r === 'igual-mas-recibidos' ? 'accent' : 'outline'}
-                  className={cn('w-full justify-center')}
+                  className="w-full justify-center"
                   onClick={() => responder(actual, r)}
                 >
                   {texto}
@@ -286,5 +458,83 @@ export function ConteoRapido() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** EL RESUMEN antes de cerrar: solo lo que cambió frente al mes anterior. */
+function Resumen({
+  mes,
+  tarjetas,
+  filas,
+  draft,
+  respondidas,
+  puedeCerrar,
+  cerrarDesde,
+  onIrA,
+  onCerrar,
+}: {
+  mes: string;
+  tarjetas: StockCountRow[];
+  filas: StockCountRow[];
+  draft: Record<string, Partes>;
+  respondidas: string[];
+  puedeCerrar: boolean;
+  cerrarDesde: string;
+  onIrA: (i: number) => void;
+  onCerrar: () => void;
+}) {
+  const cambios = cambiosFrenteAlAnterior(filas, draft);
+  const conTarjeta = new Set(tarjetas.map((t) => t.materialId));
+  const sinCambios = tarjetas.length - cambios.filter((c) => conTarjeta.has(c.fila.materialId)).length;
+  const sinResponder = tarjetas.filter((t) => !respondidas.includes(t.materialId));
+  return (
+    <section aria-label="Resumen del conteo">
+      <Card>
+        <CardContent className="space-y-4 p-5">
+          <p className="font-medium">Así queda {mes}</p>
+          {cambios.length > 0 ? (
+            <ul className="space-y-2">
+              {cambios.map((c) => (
+                <li key={c.fila.materialId} className="flex items-start gap-3">
+                  <Muestra color={c.fila.color} />
+                  <div className="min-w-0">
+                    <p className="font-medium">{c.fila.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {describirPartes(c.antes ?? CERO)} → {describirPartes(c.ahora)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">Nada cambió frente al mes pasado.</p>
+          )}
+          {sinCambios > 0 && <p className="text-sm text-muted-foreground">{sinCambios} sin cambios</p>}
+          {sinResponder.length > 0 && (
+            <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm text-warning">
+              <p>
+                {plural(sinResponder.length, 'ficha sin responder', 'fichas sin responder')}: se guardan como están
+                en el borrador.
+              </p>
+              <button
+                type="button"
+                className="mt-1 font-medium underline underline-offset-2"
+                onClick={() => onIrA(tarjetas.indexOf(sinResponder[0]))}
+              >
+                Ir a la primera
+              </button>
+            </div>
+          )}
+          <Button variant="accent" size="lg" className="w-full" disabled={!puedeCerrar} onClick={onCerrar}>
+            Guardar y cerrar
+          </Button>
+          {!puedeCerrar && cerrarDesde && (
+            <p className="text-sm text-muted-foreground">
+              Se puede cerrar desde el {diaCorto(cerrarDesde)}: el borrador queda guardado.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </section>
   );
 }

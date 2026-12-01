@@ -75,6 +75,7 @@ import {
 import { Contador } from '@/features/filament/Contador';
 import { Muestra } from '@/features/filament/Muestra';
 import { PesoDelRollo } from '@/features/filament/PesoDelRollo';
+import { SugerirDescontinuar } from '@/features/filament/SugerirDescontinuar';
 
 // Arreglo estable: si `data` viene undefined (cargando o con error), el default
 // `= []` del destructuring crearía un arreglo NUEVO en cada render y el efecto
@@ -593,6 +594,8 @@ export function StockTab() {
                 onArmarPedido={armarPedido}
               />
             )}
+            {/* Mes cerrado: las fichas sin uso, para descontinuarlas (2026-11-30). */}
+            <SugerirDescontinuar month={month} />
           </>
         ) : null
       ) : (

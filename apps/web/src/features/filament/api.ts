@@ -35,6 +35,12 @@ export interface FilamentSummary {
   valor: ValorDelInventario;
   /** true si el mes está CERRADO: solo entonces los números son finales */
   complete: boolean;
+  /**
+   * Fichas que conviene descontinuar al cerrar (0 rollos y sin compras en 3 meses).
+   * Vacío con el mes abierto. ⚠️ Opcional a propósito: un resumen en caché de antes de
+   * este campo (o una API vieja) no lo trae, y la pantalla no puede caerse por eso.
+   */
+  sinUso?: { materialId: string; name: string; brand: string | null; color: string | null }[];
 }
 
 const params = (r: Pick<DateRange, 'from' | 'to'>) => ({
