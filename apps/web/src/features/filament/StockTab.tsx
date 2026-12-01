@@ -21,6 +21,7 @@ import {
   previousMonth,
   stockTotal,
   suggestRestockLines,
+  type PronosticoDeColor,
   type RestockGroup,
   type StockCountRow,
   type TipoDeCarrete,
@@ -1161,6 +1162,8 @@ function RestockCard({
   onArmarPedido: () => void;
 }) {
   const sinPrecio = propuesta.filter((l) => l.unitPrice == null).length;
+  // El pedido cubre un mes de consumo cuando hay pronóstico (fase 3); si no, un rollo.
+  const conPronostico = grupos.some((g) => g.status !== 'SUGGEST' && g.pronostico);
   return (
     <Card className="border-brand-yellow/40">
       <CardContent className="space-y-4 pt-5">
@@ -1175,9 +1178,11 @@ function RestockCard({
                 <ShoppingCart className="h-4 w-4" /> Armar pedido con lo que falta
               </Button>
               <p className="max-w-xs text-right text-xs text-muted-foreground">
-                {propuesta.length === 1
-                  ? 'Una línea, a un rollo y al último precio que pagaste.'
-                  : `${propuesta.length} líneas, a un rollo cada una y al último precio que pagaste.`}
+                {conPronostico
+                  ? `${propuesta.length === 1 ? 'Una línea' : `${propuesta.length} líneas`}, con lo que te falta para un mes de consumo (un rollo donde todavía no se puede calcular) y al último precio que pagaste.`
+                  : propuesta.length === 1
+                    ? 'Una línea, a un rollo y al último precio que pagaste.'
+                    : `${propuesta.length} líneas, a un rollo cada una y al último precio que pagaste.`}
                 {sinPrecio > 0 &&
                   (sinPrecio === 1
                     ? ' Una queda sin precio: nunca la compraste.'
@@ -1210,9 +1215,12 @@ function RestockCard({
                           {g.purchased > 0
                             ? `Compraste ${g.purchased} ${g.purchased === 1 ? 'rollo' : 'rollos'}`
                             : 'Sin compras registradas'}
-                          {g.status !== 'OUT' && ` · te ${g.total === 1 ? 'queda 1' : `quedan ${g.total}`}`}
+                          {g.status !== 'OUT' && !g.pronostico && ` · te ${g.total === 1 ? 'queda 1' : `quedan ${g.total}`}`}
                           {g.brands.length > 0 && ` · ${g.brands.join(', ')}`}
                         </div>
+                        {g.pronostico && (
+                          <div className="text-xs text-foreground/80">{textoDelPronostico(g.pronostico, g.status === 'OUT')}</div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -1231,6 +1239,30 @@ function RestockCard({
       </CardContent>
     </Card>
   );
+}
+
+const unDecimal = (x: number) => x.toLocaleString('es', { maximumFractionDigits: 1 });
+
+/**
+ * «~3 rollos/mes · te quedan 1,6 · alcanza para ~16 días» (fase 3). Lleva «~» porque el
+ * pronóstico SUBESTIMA (un rollo en uso que no se pesó entre dos cierres aporta 0), y dice
+ * con cuántos meses se calculó si son menos de 3. Un color agotado no dice «te quedan».
+ */
+function textoDelPronostico(p: PronosticoDeColor, agotado: boolean): string {
+  const meses = p.meses === 1 ? '1 mes' : `${p.meses} meses`;
+  if (p.porMes <= 0) {
+    return p.meses === 1 ? 'Sin consumo el último mes' : `Sin consumo en los últimos ${meses}`;
+  }
+  const partes = [`~${unDecimal(p.porMes)} ${p.porMes === 1 ? 'rollo' : 'rollos'}/mes`];
+  if (!agotado) {
+    partes.push(`te ${p.quedan === 1 ? 'queda' : 'quedan'} ${unDecimal(p.quedan)}`);
+    if (p.dias !== null) {
+      partes.push(
+        p.dias === 0 ? 'alcanza para menos de un día' : `alcanza para ~${p.dias} ${p.dias === 1 ? 'día' : 'días'}`,
+      );
+    }
+  }
+  return partes.join(' · ') + (p.meses < 3 ? ` (según ${meses})` : '');
 }
 
 /** ‹ Septiembre 2026 › — el conteo es de cierre de mes, se navega de a un mes. */
