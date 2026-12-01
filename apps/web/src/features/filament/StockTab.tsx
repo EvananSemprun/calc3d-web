@@ -1164,14 +1164,43 @@ function RestockCard({
   const sinPrecio = propuesta.filter((l) => l.unitPrice == null).length;
   // El pedido cubre un mes de consumo cuando hay pronóstico (fase 3); si no, un rollo.
   const conPronostico = grupos.some((g) => g.status !== 'SUGGEST' && g.pronostico);
+  // Acordeón (pedido del dueño, 2026-12-01): con 30-40 colores la lista empujaba todo lo
+  // demás hacia abajo. Cerrada muestra los tres conteos, y el pedido se arma igual.
+  const [abierta, setAbierta] = useState(false);
+  const idRegion = 'reposicion-detalle';
   return (
     <Card className="border-brand-yellow/40">
       <CardContent className="space-y-4 pt-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="flex items-center gap-2 font-display text-base font-semibold">
-            <PackageCheck className="h-4 w-4 text-brand-yellow-ink" />
-            Lista de reposición
-          </h3>
+          <div className="space-y-1.5">
+            <h3 className="font-display text-base font-semibold">
+              <button
+                type="button"
+                onClick={() => setAbierta(!abierta)}
+                aria-expanded={abierta}
+                aria-controls={idRegion}
+                className="flex items-center gap-2 rounded-md text-left transition-colors hover:text-brand-yellow-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ChevronRight
+                  aria-hidden
+                  className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform', abierta && 'rotate-90')}
+                />
+                <PackageCheck className="h-4 w-4 text-brand-yellow-ink" />
+                Lista de reposición
+              </button>
+            </h3>
+            <ul className="flex flex-wrap gap-x-3 gap-y-1 pl-6 text-xs" aria-label="Resumen de la lista">
+              {COLUMNAS.map((col) => (
+                <li key={col.status} className="flex items-center gap-1.5 text-muted-foreground">
+                  <span aria-hidden className={cn('h-2 w-2 rounded-full', col.punto)} />
+                  {col.titulo}
+                  <span className="tabular-nums text-foreground">
+                    {grupos.filter((g) => g.status === col.status).length}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
           {propuesta.length > 0 && (
             <div className="flex flex-col items-end gap-0.5">
               <Button size="sm" variant="accent" onClick={onArmarPedido}>
@@ -1191,53 +1220,57 @@ function RestockCard({
             </div>
           )}
         </div>
-        <div
-          className="grid gap-4"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 15rem), 1fr))' }}
-        >
-          {COLUMNAS.map((col) => {
-            const items = grupos.filter((g) => g.status === col.status);
-            return (
-              <section key={col.status} className="space-y-2 rounded-xl border border-border/60 bg-background/30 p-3">
-                <h4 className={cn('flex items-center gap-2 text-sm font-semibold', col.texto)}>
-                  <span aria-hidden className={cn('h-2 w-2 rounded-full', col.punto)} />
-                  {col.titulo}
-                  <span className="ml-auto tabular-nums text-muted-foreground">{items.length}</span>
-                </h4>
-                {items.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{col.vacio}</p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {items.map((g) => (
-                      <li key={g.key} className="rounded-lg bg-card/60 px-2.5 py-1.5">
-                        <div className="text-sm font-medium">{g.label}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {g.purchased > 0
-                            ? `Compraste ${g.purchased} ${g.purchased === 1 ? 'rollo' : 'rollos'}`
-                            : 'Sin compras registradas'}
-                          {g.status !== 'OUT' && !g.pronostico && ` · te ${g.total === 1 ? 'queda 1' : `quedan ${g.total}`}`}
-                          {g.brands.length > 0 && ` · ${g.brands.join(', ')}`}
-                        </div>
-                        {g.pronostico && textoDelPronostico(g.pronostico, g.status === 'OUT') && (
-                          <div className="text-xs text-foreground/80">{textoDelPronostico(g.pronostico, g.status === 'OUT')}</div>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Por tipo y color, con todas las marcas juntas. «Conviene reponer» son los colores que
-          compras más que el promedio ({promedio.toLocaleString('es', { maximumFractionDigits: 1 })}{' '}
-          rollos por color, hasta el cierre del mes) y a los que les queda 1 rollo o menos. Los
-          colores descontinuados no entran. El pedido se arma solo
-          con los dos primeros grupos: lo que conviene reponer lo decides tú. Los «rollos/mes»
-          cuentan cada rollo empezado por lo que le queda (en uso, más o menos la mitad), así
-          que no coinciden con «Consumidos en el mes», que cuenta rollos enteros.
-        </p>
+        {abierta && (
+          <div id={idRegion} role="region" aria-label="Detalle de la lista de reposición" className="space-y-4">
+            <div
+              className="grid gap-4"
+              style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 15rem), 1fr))' }}
+            >
+              {COLUMNAS.map((col) => {
+                const items = grupos.filter((g) => g.status === col.status);
+                return (
+                  <section key={col.status} className="space-y-2 rounded-xl border border-border/60 bg-background/30 p-3">
+                    <h4 className={cn('flex items-center gap-2 text-sm font-semibold', col.texto)}>
+                      <span aria-hidden className={cn('h-2 w-2 rounded-full', col.punto)} />
+                      {col.titulo}
+                      <span className="ml-auto tabular-nums text-muted-foreground">{items.length}</span>
+                    </h4>
+                    {items.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">{col.vacio}</p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {items.map((g) => (
+                          <li key={g.key} className="rounded-lg bg-card/60 px-2.5 py-1.5">
+                            <div className="text-sm font-medium">{g.label}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {g.purchased > 0
+                                ? `Compraste ${g.purchased} ${g.purchased === 1 ? 'rollo' : 'rollos'}`
+                                : 'Sin compras registradas'}
+                              {g.status !== 'OUT' && !g.pronostico && ` · te ${g.total === 1 ? 'queda 1' : `quedan ${g.total}`}`}
+                              {g.brands.length > 0 && ` · ${g.brands.join(', ')}`}
+                            </div>
+                            {g.pronostico && textoDelPronostico(g.pronostico, g.status === 'OUT') && (
+                              <div className="text-xs text-foreground/80">{textoDelPronostico(g.pronostico, g.status === 'OUT')}</div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Por tipo y color, con todas las marcas juntas. «Conviene reponer» son los colores que
+              compras más que el promedio ({promedio.toLocaleString('es', { maximumFractionDigits: 1 })}{' '}
+              rollos por color, hasta el cierre del mes) y a los que les queda 1 rollo o menos. Los
+              colores descontinuados no entran. El pedido se arma solo
+              con los dos primeros grupos: lo que conviene reponer lo decides tú. Los «rollos/mes»
+              cuentan cada rollo empezado por lo que le queda (en uso, más o menos la mitad), así
+              que no coinciden con «Consumidos en el mes», que cuenta rollos enteros.
+            </p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

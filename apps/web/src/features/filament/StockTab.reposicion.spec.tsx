@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RestockGroup, StockCountRow, ValorDelInventario } from '@calc3d/shared';
@@ -114,12 +114,18 @@ function montar(opts: { cerrado?: boolean; valor?: ValorDelInventario; sinPesar?
    * `act` sueltos la carga era una carrera: el primer test veía el esqueleto
    * y los `queryByText(...).not` pasaban sin que se renderizara nada.
    */
-  const cargar = async () => {
+  const cargarCerrada = async () => {
     if (cerrado) await screen.findByText('Rollos en total');
     else await screen.findByText(/Cuando cierres/);
     await act(async () => {});
   };
-  return { ...vista, cargar };
+  /** Carga y abre el acordeón de la lista (arranca cerrado): estos tests leen el detalle. */
+  const cargar = async () => {
+    await cargarCerrada();
+    const boton = screen.queryByRole('button', { name: /Lista de reposición/ });
+    if (boton) fireEvent.click(boton);
+  };
+  return { ...vista, cargar, cargarCerrada };
 }
 
 beforeEach(() => {
@@ -205,5 +211,51 @@ describe('Hay que reponer — sin pronóstico (como antes)', () => {
     expect(texto).toMatch(/te quedan 3/);
     expect(texto).not.toMatch(/~[\d,]+ rollos?\/mes/);
     expect(screen.getByText(/a un rollo y al último precio que pagaste/)).toBeInTheDocument();
+  });
+});
+
+/**
+ * ACORDEÓN (pedido del dueño, 2026-12-01): con 30-40 colores la lista empujaba todo
+ * lo demás. Cerrada tiene que seguir diciendo CUÁNTOS hay de cada grupo y dejar armar
+ * el pedido; el detalle aparece al abrirla.
+ */
+describe('Lista de reposición — acordeón', () => {
+  const tres = () => [
+    grupo({ key: 'a', label: 'PLA Rojo', status: 'OUT', total: 0, running: 0 }),
+    grupo({ key: 'b', label: 'PLA Verde', status: 'OUT', total: 0, running: 0 }),
+    grupo({ key: 'c', label: 'PLA Azul', status: 'LOW' }),
+  ];
+  const boton = () => screen.getByRole('button', { name: /Lista de reposición/ });
+
+  it('arranca cerrada, sin el detalle, pero con los conteos de cada grupo', async () => {
+    const { cargarCerrada } = montar({ restock: tres() });
+    await cargarCerrada();
+    expect(boton()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: /Detalle de la lista/ })).toBeNull();
+    const resumen = screen.getByRole('list', { name: 'Resumen de la lista' });
+    expect(within(resumen).getByText('Sin rollos').parentElement).toHaveTextContent('Sin rollos2');
+    expect(within(resumen).getByText('Por acabarse').parentElement).toHaveTextContent('Por acabarse1');
+    expect(within(resumen).getByText('Conviene reponer').parentElement).toHaveTextContent('Conviene reponer0');
+  });
+
+  it('cerrada deja armar el pedido igual', async () => {
+    // `grupo()` es el que tiene ficha en el stock falso: con él la propuesta no sale vacía.
+    const { cargarCerrada } = montar({ restock: [grupo()] });
+    await cargarCerrada();
+    expect(screen.getByRole('button', { name: /Armar pedido con lo que falta/ })).toBeInTheDocument();
+  });
+
+  it('al tocarla se abre con el detalle, y al volver a tocarla se cierra', async () => {
+    const { cargarCerrada } = montar({ restock: tres() });
+    await cargarCerrada();
+    fireEvent.click(boton());
+    expect(boton()).toHaveAttribute('aria-expanded', 'true');
+    const region = screen.getByRole('region', { name: /Detalle de la lista/ });
+    expect(boton()).toHaveAttribute('aria-controls', region.id);
+    expect(within(region).getByText('PLA Rojo')).toBeInTheDocument();
+    expect(within(region).getByText('PLA Azul')).toBeInTheDocument();
+    fireEvent.click(boton());
+    expect(boton()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: /Detalle de la lista/ })).toBeNull();
   });
 });
