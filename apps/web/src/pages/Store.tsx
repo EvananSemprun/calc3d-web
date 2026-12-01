@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Copy, ImageOff, Plus, Store as StoreIcon, Tags, Zap } from 'lucide-react';
-import { arbolDeCategorias, descendientesDe, etiquetaDeHija } from '@calc3d/shared';
+import { AlertTriangle, Copy, Eye, EyeOff, ImageOff, Plus, Store as StoreIcon, Tags, Zap } from 'lucide-react';
+import { arbolDeCategorias, categoriaConSusHijas, etiquetaDeHija } from '@calc3d/shared';
 import { useMoney } from '@/features/settings/useSettings';
 import { useUsdt } from '@/features/settings/useUsdt';
 import { apiErrorMessage } from '@/lib/api';
@@ -10,15 +10,18 @@ import {
   moveItem,
   useCreateStoreProduct,
   useReorderStoreProducts,
+  useSetStoreCategoryVisibility,
   useStoreCategories,
   useStoreProducts,
   useStoreStatus,
+  useUpdateStoreProduct,
   type StoreProduct,
 } from '@/features/store/api';
 import { FlashSaleDialog } from '@/features/store/FlashSaleDialog';
 import { ReorderControls } from '@/features/store/ReorderControls';
 import { copiarTextoPromo } from '@/features/store/copiar-texto-promo';
 import { StoreCategoriesModal } from '@/features/store/StoreCategoriesModal';
+import { useConfirm } from '@/components/overlays';
 import {
   Badge,
   Button,
@@ -28,6 +31,7 @@ import {
   FilterBar,
   Select,
   Stat,
+  Switch,
   TableSkeleton,
 } from '@/components/ui';
 
@@ -57,9 +61,10 @@ export function StorePage() {
   const arbolCategorias = arbolDeCategorias(listaCategorias);
   // Una categoría que se borró dejaría el select en blanco y la vitrina vacía.
   const categoriaSegura = listaCategorias.some((c) => c.id === categoriaF) ? categoriaF : '';
-  // Filtrar por una madre incluye a sus hijas.
+  // Filtrar por una madre incluye a sus hijas. Es la MISMA función que usa el servidor
+  // al prender o apagar la categoría: el aviso cuenta lo mismo que se va a cambiar.
   const idsDelFiltro = categoriaSegura
-    ? new Set([categoriaSegura, ...descendientesDe(listaCategorias, categoriaSegura).map((c) => c.id)])
+    ? new Set(categoriaConSusHijas(listaCategorias, categoriaSegura))
     : null;
   const visible = products.filter((p) => {
     if (idsDelFiltro && !(p.categoryId && idsDelFiltro.has(p.categoryId))) return false;
@@ -69,6 +74,48 @@ export function StorePage() {
   });
 
   const publicados = products.filter((p) => p.visible).length;
+
+  // PRENDER O APAGAR LA CATEGORÍA ELEGIDA (2026-12-01): todos sus productos y los de sus
+  // hijas, sin mirar el filtro de estado (el servidor tampoco lo mira).
+  const confirm = useConfirm();
+  const visibilidad = useSetStoreCategoryVisibility();
+  const deLaCategoria = idsDelFiltro
+    ? products.filter((p) => p.categoryId && idsDelFiltro.has(p.categoryId))
+    : [];
+  const borradoresDeLaCategoria = deLaCategoria.filter((p) => !p.visible).length;
+  const publicadosDeLaCategoria = deLaCategoria.length - borradoresDeLaCategoria;
+  const nombreCategoria = listaCategorias.find((c) => c.id === categoriaSegura)?.name ?? '';
+  const conHijas = idsDelFiltro && idsDelFiltro.size > 1 ? ', contando sus subcategorías' : '';
+
+  const cambiarCategoria = async (visible: boolean) => {
+    const n = visible ? borradoresDeLaCategoria : publicadosDeLaCategoria;
+    const ok = await confirm(
+      visible
+        ? {
+            title: `¿Publicar todo «${nombreCategoria}»?`,
+            description: `${n === 1 ? 'Se va a publicar 1 producto que hoy está' : `Se van a publicar ${n} productos que hoy están`} en borrador${conHijas}. Si alguno lo tenías oculto a propósito, después vas a tener que ocultarlo a mano.`,
+            confirmLabel: 'Publicar todo',
+          }
+        : {
+            title: `¿Ocultar todo «${nombreCategoria}»?`,
+            description: `${n === 1 ? '1 producto deja' : `${n} productos dejan`} de verse en la tienda${conHijas}. ${n === 1 ? 'Pasa' : 'Pasan'} a borrador; no se borra nada.`,
+            confirmLabel: 'Ocultar todo',
+            tone: 'destructive',
+          },
+    );
+    if (!ok) return;
+    try {
+      const r = await visibilidad.mutateAsync({ id: categoriaSegura, visible });
+      const uno = r.cambiados === 1;
+      notify.success(
+        visible
+          ? `${uno ? 'Se publicó 1 producto' : `Se publicaron ${r.cambiados} productos`} de «${nombreCategoria}».`
+          : `${uno ? 'Se ocultó 1 producto' : `Se ocultaron ${r.cambiados} productos`} de «${nombreCategoria}».`,
+      );
+    } catch (e) {
+      notify.error(apiErrorMessage(e));
+    }
+  };
 
   // Reordenar con la lista filtrada sería mentiroso: "mover antes" movería el
   // producto respecto a lo que se ve, no respecto a la vitrina real. Con filtro
@@ -193,6 +240,24 @@ export function StorePage() {
           <option value="publicados">Publicados</option>
           <option value="borradores">Borradores</option>
         </Select>
+        {categoriaSegura && (
+          <div className="col-span-full grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <Button
+              variant="outline"
+              onClick={() => cambiarCategoria(true)}
+              disabled={borradoresDeLaCategoria === 0 || visibilidad.isPending}
+            >
+              <Eye className="h-4 w-4" /> Publicar todo ({borradoresDeLaCategoria})
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => cambiarCategoria(false)}
+              disabled={publicadosDeLaCategoria === 0 || visibilidad.isPending}
+            >
+              <EyeOff className="h-4 w-4" /> Ocultar todo ({publicadosDeLaCategoria})
+            </Button>
+          </div>
+        )}
       </FilterBar>
 
       {isLoading ? (
@@ -256,6 +321,15 @@ function StoreCard({
   const markup = margen?.real ?? null;
   // Lectura INTERNA: el precio está en dólares BCV y en USDT entra menos.
   const enUsdt = usdt.enUsdt(precio);
+  // Publicar sin entrar a la ficha (2026-12-01): el PATCH es parcial, viaja solo `visible`.
+  const actualizar = useUpdateStoreProduct(product.id);
+  const publicar = async (visible: boolean) => {
+    try {
+      await actualizar.mutateAsync({ visible });
+    } catch (e) {
+      notify.error(apiErrorMessage(e));
+    }
+  };
 
   return (
     /* `h-full` en los TRES niveles. Sin él, la tarjeta medía lo que medía su contenido
@@ -282,12 +356,12 @@ function StoreCard({
                 <ImageOff className="h-7 w-7" />
               </div>
             )}
-            <div className="absolute left-2 top-2 flex gap-1.5">
-              <Badge variant={product.visible ? 'success' : 'outline'}>
-                {product.visible ? 'Publicado' : 'Borrador'}
-              </Badge>
-              {product.kind === 'SERVICE' && <Badge variant="outline">Servicio</Badge>}
-            </div>
+            {product.kind === 'SERVICE' && (
+              // Debajo del interruptor, que vive fuera del enlace (ver abajo).
+              <div className="absolute left-2 top-11">
+                <Badge variant="outline">Servicio</Badge>
+              </div>
+            )}
           </div>
           <CardContent className="flex-1 space-y-1 py-3">
             <p className="truncate font-medium">{product.name}</p>
@@ -312,6 +386,16 @@ function StoreCard({
           </CardContent>
         </Card>
       </Link>
+      {/* HERMANO del enlace, como «Copiar texto»: dentro, tocarlo abriría la ficha. El
+          estado se lee en el texto Y en el color: un interruptor solo no dice en qué está. */}
+      <Switch
+        className="absolute left-2 top-2 rounded-md border border-border bg-background/90 py-0.5 pl-1 pr-2 text-xs font-medium"
+        checked={product.visible}
+        onChange={publicar}
+        disabled={actualizar.isPending}
+        ariaLabel={`Publicar ${product.name}`}
+        label={product.visible ? 'Publicado' : 'Borrador'}
+      />
       {product.promoText?.trim() && (
         // HERMANO del enlace, no hijo: dentro, tocarlo abriría la ficha además de copiar
         // (y un <button> dentro de un <a> no es HTML válido). SIEMPRE visible, sin hover:

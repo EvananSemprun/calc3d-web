@@ -2049,6 +2049,23 @@ API pública no lo devuelve) con datos que se rellenan al copiar: `{nombre}`,
   guarda** y vuelve a rellenarse si cambia la base (el retoque se ata a la base
   de la que salió, sin efecto). La vista previa usa los valores del formulario
   al vuelo (nombre, precio, tramos, slug derivado).
+- **Publicar sin entrar a la ficha (2026-12-01)**: la insignia «Publicado/Borrador»
+  de la tarjeta pasó a ser un `Switch` (**hermano del `Link`**, como «Copiar texto»;
+  dentro abriría la ficha) que manda **solo** `{ visible }` por el `PATCH` parcial.
+  `Switch` ganó `ariaLabel`, `disabled` y `className` (opcionales). Con una categoría
+  elegida en el filtro aparecen **«Publicar todo (n)» / «Ocultar todo (n)»**: actúan
+  sobre ella y sus hijas (`categoriaConSusHijas`, la MISMA del servidor, también para
+  filtrar), ignoran el filtro de estado y confirman diciendo cuántos cambian. ⚠️
+  Prender publica también los borradores a propósito (decisión del dueño, ver el
+  `CLAUDE.md` de la API). Tests: `pages/Store.publicar.spec.tsx` (11).
+- ⚠️ **`grid gap-5 lg:grid-cols-2` SIN `grid-cols-1` desborda en el teléfono**
+  (2026-12-01): la única columna implícita es `auto` y crece hasta el ancho mínimo
+  de su contenido. En la calculadora, la tabla de redondeos (`min-w-[22rem]`) dejaba
+  las tarjetas laterales en 393 px dentro de 358, cortadas por el `overflow-x-clip`
+  del `main`, aunque la tabla ya tenía su `overflow-x-auto`. Las seis cuadrículas con
+  ese patrón llevan ahora `grid-cols-1` (`minmax(0, 1fr)`). ⚠️ **Medir el ancho con un
+  teléfono EMULADO** (`isMobile: true`): achicar una ventana de escritorio a 390 da
+  `innerWidth` 433 y un desborde falso en todas las pantallas.
 - **Tarjeta de Tienda**: botón «Copiar texto» solo si hay texto, **hermano del
   `Link`** (dentro, tocarlo abriría la ficha), **SIEMPRE visible, también en
   escritorio** (a diferencia de `ReorderControls`): es la acción repetida que pidió

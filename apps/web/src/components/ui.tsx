@@ -1230,20 +1230,35 @@ export function Switch({
   checked,
   onChange,
   label,
+  ariaLabel,
+  disabled,
+  className,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label?: string;
+  /** Nombre accesible cuando el texto visible no alcanza («Publicar Estrella»). */
+  ariaLabel?: string;
+  disabled?: boolean;
+  className?: string;
 }) {
   return (
-    <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+    <label
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-2 text-sm',
+        disabled && 'cursor-wait opacity-70',
+        className,
+      )}
+    >
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={ariaLabel}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
-          'relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-300',
+          'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-300 disabled:cursor-wait',
           // ⚠️ Mismo anillo que `Button` y `Checkbox`. Acá importa más que en
           // otros: un interruptor **no dice con palabras en qué estado está**
           // —lo dice su color—, así que sin saber dónde está el foco, pulsar

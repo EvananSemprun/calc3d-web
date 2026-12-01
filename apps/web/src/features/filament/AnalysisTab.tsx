@@ -59,7 +59,7 @@ export function AnalysisTab() {
 
       <ConsumoPorMes />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Marca: la tabla completa. Es donde se decide a quién comprarle. */}
         <Card className="lg:col-span-2">
           <CardContent className="p-0">

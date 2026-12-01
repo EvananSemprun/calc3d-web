@@ -818,7 +818,7 @@ export function DashboardPage() {
             </Select>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <ChartCard title="Ingresos por día">
               <BarChart data={agg.byDay}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
@@ -1706,7 +1706,7 @@ function AnnualIncome() {
           </Select>
         </div>
       </CardHeader>
-      <CardContent className="grid gap-5 lg:grid-cols-2">
+      <CardContent className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={datosGrafico}>

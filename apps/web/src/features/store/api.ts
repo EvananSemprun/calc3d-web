@@ -1,4 +1,4 @@
-import type { StorePriceTier } from '@calc3d/shared';
+import type { StoreCategoryVisibilityResult, StorePriceTier } from '@calc3d/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   StoreProductCreateDto,
@@ -172,6 +172,21 @@ export function useUpdateStoreCategory() {
 }
 
 /** Borrar una categoría NO borra sus productos: quedan sin categoría. */
+/**
+ * Publica o despublica TODOS los productos de una categoría y de sus hijas (2026-12-01).
+ * El servidor lo hace en una transacción; prender publica también los que estaban en
+ * borrador, por eso la pantalla lo confirma antes.
+ */
+export function useSetStoreCategoryVisibility() {
+  const invalidate = useStoreInvalidate();
+  return useMutation({
+    mutationFn: async ({ id, visible }: { id: string; visible: boolean }) =>
+      (await api.post<StoreCategoryVisibilityResult>(`/store/categories/${id}/visibility`, { visible }))
+        .data,
+    onSuccess: invalidate,
+  });
+}
+
 export function useDeleteStoreCategory() {
   const invalidate = useStoreInvalidate();
   return useMutation({

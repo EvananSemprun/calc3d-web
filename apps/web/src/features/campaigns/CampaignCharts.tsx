@@ -108,7 +108,7 @@ export function CampaignCharts({
   if (byCampaign.length === 0) return null;
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle>Inversión vs vendido por campaña</CardTitle>
