@@ -961,6 +961,11 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
     «cambió cómo se valúa» / «con una corrección pendiente gastó parte de su valor».
   - ⚠️ `Dashboard.resultado.spec.tsx` falla a veces con la suite entera en paralelo (el
     `NumberTicker` no llega a `$200.00`); aislado pasa siempre. Preexistente.
+  - Revisión final: el encabezado del mes cerrado solo afirma «estimado» o «$0» con el resumen
+    DEL MES CERRADO (`resumen.complete`); y un ajuste positivo sin correcciones nuevas (liberar
+    una negativa) dice «consumo que un estimado alto había escondido», no «vuelve al
+    inventario». Anotado: con casillas mezcladas (una estimada, otra en 0 % o sin precio) el
+    texto dice «van con su valor estimado» para todas.
 - ⚠️ `capitalize` de Tailwind pone mayúscula en CADA palabra ("Septiembre De
   2026"): para un mes en español va `first-letter:uppercase`.
 
