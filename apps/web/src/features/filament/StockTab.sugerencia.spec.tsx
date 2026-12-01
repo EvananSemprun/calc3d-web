@@ -194,3 +194,17 @@ describe('El conteo ofrece lo que entró en el mes', () => {
     expect(within(m1).queryByRole('button', { name: /Usar 2 sin abrir/ })).not.toBeInTheDocument();
   });
 });
+
+describe('Entrar al modo «Contar una por una» (2026-11-30)', () => {
+  it('con el mes abierto hay un enlace al modo rápido de ESE mes', async () => {
+    const { cargar } = montar();
+    await cargar();
+    expect(screen.getByRole('link', { name: /Contar en modo rápido/ })).toHaveAttribute('href', '/filament/stock/rapido?mes=2026-10');
+  });
+
+  it('con el mes cerrado no se ofrece', async () => {
+    const { cargar } = montar(FILAS, true);
+    await cargar();
+    expect(screen.queryByRole('link', { name: /Contar en modo rápido/ })).toBeNull();
+  });
+});

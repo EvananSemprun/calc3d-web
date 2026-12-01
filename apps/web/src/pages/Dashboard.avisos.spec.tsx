@@ -255,6 +255,25 @@ const renglon = () => screen.queryByRole('button', { name: /recordatorios/ });
 /** Abre el renglón. Falla si no hay renglón que abrir, que es parte del punto. */
 const desplegar = () => fireEvent.click(screen.getByRole('button', { name: /recordatorios/ }));
 
+describe('Aviso: el ÚLTIMO día del mes ya toca contar (2026-11-30)', () => {
+  it('el último día dice «Te toca contar» y enlaza al modo rápido de ESE mes', async () => {
+    mocks.hoy.valor = '2026-11-30';
+    const { cargar } = montar({ ultimoCierre: '2026-10' });
+    await cargar();
+    const aviso = screen.getByText('Te toca contar el filamento de noviembre de 2026.');
+    expect(aviso.closest('a')).toHaveAttribute('href', '/filament/stock/rapido?mes=2026-11');
+    expect(screen.getByText(/Hoy es el último día del mes: ya se puede cerrar/)).toBeInTheDocument();
+  });
+
+  it('el día anterior no avisa nada', async () => {
+    mocks.hoy.valor = '2026-11-29';
+    const { cargar } = montar({ ultimoCierre: '2026-10' });
+    await cargar();
+    expect(screen.queryByText(/Te toca contar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(SIN_CONTEO)).not.toBeInTheDocument();
+  });
+});
+
 describe('Aviso: falta contar el stock del mes anterior', () => {
   it('con septiembre sin cerrar avisa, y el enlace abre ESE mes', async () => {
     const { cargar } = montar({ ultimoCierre: '2026-08' });
@@ -263,7 +282,7 @@ describe('Aviso: falta contar el stock del mes anterior', () => {
     const aviso = screen.getByText('Falta contar el stock de septiembre de 2026.');
     // El enlace lleva el mes pendiente: sin eso cae en octubre, que todavía no
     // se puede cerrar, y hay que volver con la flecha.
-    expect(aviso.closest('a')).toHaveAttribute('href', '/filament/stock?mes=2026-09');
+    expect(aviso.closest('a')).toHaveAttribute('href', '/filament/stock/rapido?mes=2026-09');
   });
 
   it('con septiembre CERRADO no avisa (y es el único dato que cambia)', async () => {
@@ -411,7 +430,7 @@ describe('Los dos recordatorios se colapsan en un renglón', () => {
     expect(screen.getByText(/Faltan 2 conteos de stock/)).toBeInTheDocument();
     expect(screen.getByText(SIN_CONTEO).closest('a')).toHaveAttribute(
       'href',
-      '/filament/stock?mes=2026-10',
+      '/filament/stock/rapido?mes=2026-10',
     );
     expect(
       screen.getByText('Hace 51 días que no anotas las horas de tus impresoras.'),
@@ -539,7 +558,7 @@ describe('Los avisos conviven', () => {
     // Los dos a la vez, cada uno con su enlace.
     expect(screen.getByText(SIN_CONTEO).closest('a')).toHaveAttribute(
       'href',
-      '/filament/stock?mes=2026-10',
+      '/filament/stock/rapido?mes=2026-10',
     );
     expect(screen.getByText(/anotas las horas/).closest('a')).toHaveAttribute(
       'href',

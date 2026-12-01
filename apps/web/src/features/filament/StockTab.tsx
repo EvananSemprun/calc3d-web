@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ChevronLeft,
@@ -531,6 +531,13 @@ export function StockTab() {
             </div>
           ) : (
             <div className="flex flex-col items-end gap-1">
+              {/* El mismo conteo, de a una ficha (2026-11-30): pensado para el teléfono. */}
+              <Link
+                to={`/filament/stock/rapido?mes=${month}`}
+                className="text-sm font-medium text-brand-yellow-ink underline-offset-2 hover:underline"
+              >
+                Contar en modo rápido
+              </Link>
               <Button
                 variant="accent"
                 onClick={cerrarMes}

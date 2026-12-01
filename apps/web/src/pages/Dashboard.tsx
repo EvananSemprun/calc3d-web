@@ -1112,10 +1112,12 @@ function useRecordatorioDeConteo(): Recordatorio | null {
     resumen: 'conteo de stock',
     // El mes pendiente viaja en el enlace: sin eso la pantalla abre en el mes
     // EN CURSO —que todavía no se puede cerrar— y hay que volver con la flecha.
-    to: `/filament/stock?mes=${pendiente.mes}`,
+    // Al modo «Contar una por una» (2026-11-30): es el que se usa en el teléfono.
+    to: `/filament/stock/rapido?mes=${pendiente.mes}`,
     icono: <ClipboardList className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />,
-    titulo:
-      pendiente.meses === 1 ? (
+    titulo: pendiente.alCierre && pendiente.meses === 1 ? (
+      <>Te toca contar el filamento de {mes}.</>
+    ) : pendiente.meses === 1 ? (
         <>Falta contar el stock de {mes}.</>
       ) : (
         <>
@@ -1123,7 +1125,11 @@ function useRecordatorioDeConteo(): Recordatorio | null {
           {labelMes(pendiente.ultimoCerrado)}.
         </>
       ),
-    detalle: (
+    detalle: pendiente.alCierre ? (
+      <>
+        Hoy es el último día del mes: ya se puede cerrar. Cuéntalo mirando el estante, de a una ficha.
+      </>
+    ) : (
       <>
         Ese mes terminó sin el conteo de rollos, así que no se sabe cuánto filamento se consumió ni
         qué hay que reponer. Cuéntalo mirando el estante.
