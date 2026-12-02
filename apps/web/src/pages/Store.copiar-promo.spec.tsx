@@ -31,10 +31,34 @@ const producto = (id: string, name: string, promoText: string | null) => ({
   promoText,
 });
 
-const PRODUCTOS = [
+const PRODUCTOS: unknown[] = [
   producto('llavero', 'Llavero', '🔑 {nombre} a {precio} · {enlace}'),
   producto('peluche', 'Peluche', null),
 ];
+
+/** Una ficha con opciones que cambian el precio, opciones que no, y días propios. */
+const RENO = {
+  ...producto('reno', 'Reno', '{opciones}\n{dias}'),
+  priceUsd: '6.0000',
+  leadTimeDays: 2,
+  optionGroups: [
+    {
+      id: 'g1', name: 'Tamaño', required: true, drivesPhoto: false, position: 0,
+      options: [
+        { id: 'o1', value: '15 cm', priceDeltaUsd: '0.0000', swatchHex: null, leadTimeDays: null, position: 0, images: [] },
+        { id: 'o2', value: '25 cm', priceDeltaUsd: '9.0000', swatchHex: null, leadTimeDays: 3, position: 1, images: [] },
+      ],
+    },
+    {
+      id: 'g2', name: 'Color', required: false, drivesPhoto: false, position: 1,
+      options: [
+        { id: 'o3', value: 'rojo', priceDeltaUsd: '0.0000', swatchHex: null, leadTimeDays: null, position: 0, images: [] },
+        { id: 'o4', value: 'verde', priceDeltaUsd: '0.0000', swatchHex: null, leadTimeDays: null, position: 1, images: [] },
+      ],
+    },
+  ],
+};
+PRODUCTOS.push(RENO);
 
 function respuesta(url: string) {
   if (url === '/store/products') return { data: PRODUCTOS };
@@ -91,6 +115,20 @@ describe('Tienda — copiar el texto de promoción desde la tarjeta', () => {
     // El botón vive sobre la tarjeta, que es un enlace: tocarlo NO tiene que navegar.
     expect(screen.queryByText('FICHA ABIERTA')).toBeNull();
     expect(screen.getByText('Peluche')).toBeTruthy();
+  });
+
+  it('las opciones y los días de la ficha LLEGAN al texto copiado', async () => {
+    // El cableado: `rellenarTextoPromo` tiene sus tests, pero si `paraPromo` no le pasa
+    // las opciones y los días, `{opciones}` se copia vacío y `{dias}` dice «a convenir»
+    // de un producto que sí tiene días, sin un solo error.
+    mocks.writeText.mockResolvedValue(undefined);
+    await montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar el texto de promoción de Reno' }));
+    await waitFor(() =>
+      expect(mocks.writeText).toHaveBeenCalledWith(
+        'Tamaño:\n• 15 cm: $6\n• 25 cm: $15\nColor: rojo o verde\nListo en 2 días (25 cm: 3 días)',
+      ),
+    );
   });
 
   it('una ficha sin texto de promoción no lleva el botón', async () => {

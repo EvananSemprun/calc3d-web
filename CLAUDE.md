@@ -2106,6 +2106,15 @@ API pública no lo devuelve) con datos que se rellenan al copiar: `{nombre}`,
   ese patrón llevan ahora `grid-cols-1` (`minmax(0, 1fr)`). ⚠️ **Medir el ancho con un
   teléfono EMULADO** (`isMobile: true`): achicar una ventana de escritorio a 390 da
   `innerWidth` 433 y un desborde falso en todas las pantallas.
+- **Tres datos más (2026-12-02, shared 0.113.0)**: `{opciones}`, `{dias}` y `{tramos}` en
+  lista (ver el `CLAUDE.md` de la API). El menú «Insertar» los muestra solos porque
+  recorre `DATOS_DE_PROMO`; lo único que pide el panel es su texto en `QUE_ES`
+  (`Record<…>`: sin él no compila). ⚠️ **`paraPromo` tiene que pasar `leadTimeDays` y
+  `optionGroups`**: sin eso `{opciones}` se copia vacío y `{dias}` dice «Entrega a
+  convenir» de una ficha que sí tiene días, sin ningún error. Lo fija
+  `Store.copiar-promo.spec.tsx` («las opciones y los días LLEGAN al texto copiado»);
+  quitar cualquiera de los dos tumba ese test y ninguno de función pura. ⚠️ Un precio
+  entero sale ahora sin decimales (`$10`, no `$10,00`).
 - **Tarjeta de Tienda**: botón «Copiar texto» solo si hay texto, **hermano del
   `Link`** (dentro, tocarlo abriría la ficha), **SIEMPRE visible, también en
   escritorio** (a diferencia de `ReorderControls`): es la acción repetida que pidió

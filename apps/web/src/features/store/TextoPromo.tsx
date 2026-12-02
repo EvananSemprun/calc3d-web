@@ -16,7 +16,9 @@ const MAXIMO = 2000;
 const QUE_ES: Record<(typeof DATOS_DE_PROMO)[number], string> = {
   nombre: 'El nombre de la ficha',
   precio: 'El precio de lista, al día',
-  tramos: 'Los precios por cantidad',
+  tramos: 'Los precios por cantidad, uno por línea',
+  opciones: 'Las opciones de la ficha: con su precio si lo cambian, o en una línea si no',
+  dias: 'Los días de producción («Listo en 2 días»), con las opciones que tardan distinto',
   enlace: 'El enlace a la ficha en la tienda',
 };
 

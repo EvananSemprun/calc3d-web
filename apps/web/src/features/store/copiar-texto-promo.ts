@@ -5,7 +5,10 @@ import type { StoreProduct } from './api';
 
 /** Lo que el motor necesita de una ficha del panel (el precio llega como texto). */
 export function paraPromo(
-  p: Pick<StoreProduct, 'name' | 'slug' | 'priceUsd' | 'visible' | 'priceTiers' | 'minQty'>,
+  p: Pick<
+    StoreProduct,
+    'name' | 'slug' | 'priceUsd' | 'visible' | 'priceTiers' | 'minQty' | 'leadTimeDays' | 'optionGroups'
+  >,
 ): ProductoParaPromo {
   return {
     name: p.name,
@@ -14,6 +17,16 @@ export function paraPromo(
     visible: p.visible,
     priceTiers: p.priceTiers ?? [],
     minQty: p.minQty,
+    leadTimeDays: p.leadTimeDays,
+    // `{opciones}` y `{dias}` salen de acá: sin esto se copian vacíos, sin ningún error.
+    optionGroups: (p.optionGroups ?? []).map((g) => ({
+      name: g.name,
+      options: g.options.map((o) => ({
+        value: o.value,
+        priceDeltaUsd: Number(o.priceDeltaUsd),
+        leadTimeDays: o.leadTimeDays,
+      })),
+    })),
   };
 }
 

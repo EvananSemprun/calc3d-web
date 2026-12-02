@@ -474,6 +474,16 @@ export function StoreProductDetailPage() {
                   minQty: form.minQty,
                   // Los tramos del editor, al vuelo: el texto muestra lo que se va a guardar.
                   priceTiers: tramos.filter((t) => t.minQty > 0 && t.unitPriceUsd > 0),
+                  // Los días y las opciones del editor, también al vuelo.
+                  leadTimeDays: form.leadTimeDays,
+                  optionGroups: grupos.map((g) => ({
+                    name: g.name,
+                    options: g.options.map((o) => ({
+                      value: o.value,
+                      priceDeltaUsd: o.priceDeltaUsd,
+                      leadTimeDays: o.leadTimeDays,
+                    })),
+                  })),
                 }}
               />
               <FieldGrid>

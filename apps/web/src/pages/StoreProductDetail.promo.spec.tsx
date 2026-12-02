@@ -79,7 +79,8 @@ describe('StoreProductDetail — texto de promoción', () => {
   it('la vista previa muestra los datos ya rellenados', async () => {
     await montar();
     fireEvent.change(base(), { target: { value: '{nombre} a {precio}' } });
-    expect(vistaPrevia().value).toBe('Llavero a $10,00');
+    // Un precio entero sale sin decimales (shared 0.113.0).
+    expect(vistaPrevia().value).toBe('Llavero a $10');
   });
 
   it('el texto base se guarda con la ficha', async () => {
@@ -92,6 +93,13 @@ describe('StoreProductDetail — texto de promoción', () => {
         expect.objectContaining({ promoText: '{nombre} a {precio}' }),
       ),
     );
+  });
+
+  it('el menú «Insertar» ofrece los seis datos, con los tres nuevos', async () => {
+    await montar();
+    for (const dato of ['nombre', 'precio', 'tramos', 'opciones', 'dias', 'enlace']) {
+      expect(screen.getByRole('button', { name: `{${dato}}` })).toBeTruthy();
+    }
   });
 
   it('el botón de un dato lo inserta donde está el cursor', async () => {
@@ -152,7 +160,7 @@ describe('StoreProductDetail — texto de promoción', () => {
     fireEvent.change(base(), { target: { value: '{nombre}' } });
     fireEvent.change(vistaPrevia(), { target: { value: 'retocado' } });
     fireEvent.change(base(), { target: { value: '{precio}' } });
-    expect(vistaPrevia().value).toBe('$10,00');
+    expect(vistaPrevia().value).toBe('$10');
   });
 
   it('vaciar el texto lo guarda como null', async () => {
