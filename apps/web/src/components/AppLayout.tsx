@@ -31,6 +31,7 @@ import {
   ChevronDown,
   X,
   Layers,
+  ExternalLink,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/auth/AuthContext';
@@ -41,6 +42,7 @@ import { CommandPalette, CommandPaletteButton } from '@/components/CommandPalett
 import { Toaster } from '@/components/toast';
 import { ConfirmProvider, TooltipProvider } from '@/components/overlays';
 import { useStoreRequestsPending } from '@/features/store/requests-api';
+import { abrirGenerador } from '@/features/generator/abrirGenerador';
 
 const navGroups: {
   heading?: string;
@@ -52,6 +54,11 @@ const navGroups: {
     badge?: string;
     /** Regla propia para decidir si el ítem está activo (ver `Encargos`). */
     activeWhen?: (pathname: string) => boolean;
+    /**
+     * El ítem NO navega dentro del panel: hace algo (hoy, abrir el generador 3D
+     * en otra pestaña). Se dibuja como botón y `to` queda solo como clave.
+     */
+    onSelect?: () => void;
   }[];
 }[] = [
   { items: [{ to: '/', label: 'Calculadora', icon: Calculator, end: true }] },
@@ -105,6 +112,9 @@ const navGroups: {
         activeWhen: (p) => p.startsWith('/orders') && p !== '/orders/calendario' && p !== '/orders/por-cobrar',
       },
       { to: '/production', label: 'Producción', icon: Activity },
+      // El generador de archivos .3mf es un servicio aparte (repo privado
+      // `calc3d-generador`): se abre en otra pestaña con un pase de la API.
+      { to: '#generador-3d', label: 'Generador 3D', icon: ExternalLink, onSelect: abrirGenerador },
       // El espejo de "Por cobrar": lo que TÚ debes por lo que encargaste.
       { to: '/compras', label: 'Compras', icon: FileText },
     ],
@@ -165,11 +175,29 @@ function NavItem({
     end: boolean;
     badge?: string;
     activeWhen?: (pathname: string) => boolean;
+    onSelect?: () => void;
   };
   onNavigate?: () => void;
 }) {
   const { pathname } = useLocation();
   const forzarActivo = item.activeWhen?.(pathname);
+  if (item.onSelect) {
+    const alElegir = item.onSelect;
+    return (
+      <button
+        type="button"
+        aria-label={`${item.label} (se abre en otra pestaña)`}
+        onClick={() => {
+          alElegir();
+          onNavigate?.();
+        }}
+        className="group relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        <item.icon className="relative h-4 w-4" />
+        <span className="relative">{item.label}</span>
+      </button>
+    );
+  }
   return (
     <NavLink
       to={item.to}
@@ -295,7 +323,7 @@ function saveOpenGroup(heading: string | null) {
  *  abrir uno cierra el que estaba abierto, y tocar el abierto lo cierra. El grupo
  *  de la página actual se abre solo. Los grupos sin encabezado (Calculadora,
  *  Configuración) quedan siempre visibles. */
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const [openGroup, setOpenGroup] = useState<string | null>(() => loadOpenGroup(pathname));

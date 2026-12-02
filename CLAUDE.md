@@ -116,6 +116,40 @@ parche y la corrida, y la mutación tiene que **compilar**: si el build falla, e
     tiene que entrar en media fila de teléfono: "Plataforma: todas", no "Todas las
     plataformas".
 
+### Generador 3D: un ítem del menú que NO navega (2026-12-01)
+
+El generador de archivos `.3mf` es un **servicio aparte** (repo privado
+`calc3d-generador`, Python). El panel solo lo abre: ítem «Generador 3D» en
+Operaciones, junto a Producción. Spec:
+`calc3d-api/docs/superpowers/specs/2026-12-01-generador-3d-en-el-ecosistema-design.md`.
+
+- **Es el único ítem del menú que es un `<button>` y no un `NavLink`**: lleva
+  `onSelect` en `navGroups` (su `to: '#generador-3d'` es solo la clave) y
+  `NavItem` lo dibuja como botón, con `aria-label` «… (se abre en otra pestaña)».
+- `features/generator/abrirGenerador.ts` pide un pase a `POST /generator/pass` y
+  carga la URL en una pestaña nueva. **El panel no le manda su token al
+  generador**, y el pase no se guarda en ningún lado.
+- ⚠️ **La pestaña se abre ANTES de pedir el pase**, en el mismo clic
+  (`window.open('', '_blank')`), y la URL se le carga después. Al revés, el
+  navegador la trata como ventana emergente y la bloquea: el clic no hace nada y
+  no hay error en ningún lado. Si igual la bloquea, avisa y **no gasta un pase**.
+- ⚠️ No se usa `noopener` (con él `window.open` devuelve `null`): se pone
+  `opener = null` a mano antes de navegar.
+- Sin `GENERATOR_URL` en la API, el endpoint responde 503 y el toast muestra su
+  mensaje.
+- Tests: `features/generator/abrirGenerador.spec.ts` (7) y
+  `components/AppLayout.generador.spec.tsx` (6, el CABLEADO; exporta
+  `SidebarContent` para eso). Por mutación, quitar la llamada del `onClick`
+  tumba 1 de pantalla y ninguno de función.
+- ⚠️ **Verificarlo en el panel del escritorio de Claude no se puede con un clic
+  propio**: ese panel bloquea toda pestaña que no abra el usuario. El 2026-12-01
+  se verificó el resto del flujo cargando el pase a mano en la pestaña del
+  generador (sesión creada, pase borrado de la barra, `.3mf` generado). **El clic
+  que abre la pestaña lo tiene que probar una persona.**
+- ⚠️ Con el grupo «Operaciones» CERRADO el botón sigue en el DOM pero recortado
+  (como todos los ítems de un grupo cerrado): un clic automatizado por
+  coordenadas le pega a otra cosa. Abrir el grupo primero.
+
 ### Fechas: guardar en UTC, preguntar "qué día es hoy" en LOCAL
 
 Las dos cosas conviven en el proyecto y confundirlas ya rompió dos pantallas.
