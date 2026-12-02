@@ -976,6 +976,12 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
     un mes de consumo (mínimo un rollo)». La cantidad y el orden los decide `suggestRestockLines`.
   - Tests: `StockTab.reposicion.spec.tsx`. ⚠️ Al escribir specs con regex desde Python, la secuencia barra invertida + b
     en un string normal es un BACKSPACE invisible: el test pasaba sin probar nada.
+  - **La lista es un ACORDEÓN, cerrada por defecto** (pedido del dueño, 2026-12-01): con
+    30-40 colores empujaba todo lo demás hacia abajo. Cerrada muestra los tres conteos
+    (`ul` «Resumen de la lista») y el botón «Armar pedido con lo que falta», que funciona
+    igual; el título es el botón (`aria-expanded` + `aria-controls` → `#reposicion-detalle`).
+    En los tests, `cargar()` la abre y `cargarCerrada()` no: los que leen el detalle usan
+    el primero. Mutación «arranca abierta» → 7 rojos. Commit `d26821e`.
 - ⚠️ `capitalize` de Tailwind pone mayúscula en CADA palabra ("Septiembre De
   2026"): para un mes en español va `first-letter:uppercase`.
 
