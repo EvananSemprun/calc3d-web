@@ -53,6 +53,7 @@ import {
 } from '@calc3d/shared';
 import { paraEquilibrio, useLoans, useLoansOverview } from '@/features/loans/api';
 import { useGoalForMonth } from '@/features/goals/api';
+import { ClientesNuevosDialog } from '@/features/goals/ClientesNuevosDialog';
 import { useEquipmentRecovery } from '@/features/equipment/api';
 import { useCash, useCashBalanceAt } from '@/features/cash/api';
 import { currentMonthKey, formatStoredDay, labelMes, todayKey } from '@/lib/today';
@@ -424,6 +425,7 @@ export function DashboardPage() {
   // cualquier rango, pero una meta mensual solo significa algo contra su mes.
   const mesEnCurso = currentMonthKey();
   const { data: meta } = useGoalForMonth(mesEnCurso);
+  const [verClientesNuevos, setVerClientesNuevos] = React.useState(false);
 
   /**
    * INGRESOS DEL MES EN CURSO, aparte del filtro de arriba.
@@ -749,13 +751,34 @@ export function DashboardPage() {
                 {[
                   { t: 'Ventas', real: money(meta.sales), meta: money(meta.salesTarget), p: meta.salesProgress },
                   { t: 'Encargos', real: String(meta.orders), meta: String(meta.ordersTarget), p: meta.ordersProgress },
-                  { t: 'Clientes nuevos', real: String(meta.newClients), meta: String(meta.newClientsTarget), p: meta.newClientsProgress },
+                  {
+                    t: 'Clientes nuevos',
+                    real: String(meta.newClients),
+                    meta: String(meta.newClientsTarget),
+                    p: meta.newClientsProgress,
+                    // El número se toca y abre la lista: quién llegó, con qué
+                    // encargo y cuándo.
+                    abrir: () => setVerClientesNuevos(true),
+                    etiqueta: `Ver los ${meta.newClients} clientes nuevos de este mes`,
+                  },
                 ].map((r) => (
                   <div key={r.t}>
                     <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
                       <span className="font-medium">{r.t}</span>
                       <span className="tabular-nums text-muted-foreground">
-                        {r.real} de {r.meta}
+                        {'abrir' in r ? (
+                          <button
+                            type="button"
+                            onClick={r.abrir}
+                            aria-label={r.etiqueta}
+                            className="rounded-sm font-medium text-brand-yellow-ink underline decoration-dotted underline-offset-4 hover:decoration-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                          >
+                            {r.real}
+                          </button>
+                        ) : (
+                          r.real
+                        )}{' '}
+                        de {r.meta}
                         {r.p != null && ` · ${(r.p * 100).toFixed(0)} %`}
                       </span>
                     </div>
@@ -763,6 +786,11 @@ export function DashboardPage() {
                   </div>
                 ))}
               </CardContent>
+              <ClientesNuevosDialog
+                month={mesEnCurso}
+                open={verClientesNuevos}
+                onOpenChange={setVerClientesNuevos}
+              />
             </Card>
           )}
 

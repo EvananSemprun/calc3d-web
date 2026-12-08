@@ -1052,6 +1052,16 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
   curso** (no la del rango del filtro: una meta mensual solo significa algo
   contra su mes). La barra se recorta al 100 % pero el número no: pasarse de la
   meta es información.
+  - **El número de clientes nuevos del Dashboard se TOCA y abre la lista**
+    (2026-12-08, shared 0.114.0): `features/goals/ClientesNuevosDialog.tsx`,
+    con nombre, «Encargo #N» o «Venta de mostrador» y «llegó el dd/mm/aaaa».
+    Se pide **solo al abrir** (`useNewClients(mes, open)` →
+    `GET /goals/new-clients`) y del mes EN CURSO, como la tarjeta. El diálogo
+    dice cómo se cuenta (por llegada, no por entrega; ver el `CLAUDE.md` de la
+    API). Test: `pages/Dashboard.clientes-nuevos.spec.tsx` (3). Mutaciones:
+    pedir siempre **1**, no abrir el diálogo **2**. ⚠️ En la base LOCAL
+    diciembre tiene 0 clientes: para verlo lleno se reescribió la petición a
+    septiembre en el navegador (14 filas = el conteo de septiembre).
   - **Selector de mes y "Sugerir metas"** (2026-10-07, shared 0.25.0).
   - ⚠️ **Sugerir NO guarda.** Rellena el formulario y nada se escribe hasta
     "Guardar". El endpoint (`GET /goals/suggestion`) es de solo lectura y hay un

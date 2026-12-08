@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { GoalSuggestion, GoalUpsertDto, GrowthLevel, SeasonalCheck } from '@calc3d/shared';
+import type {
+  ClienteNuevo,
+  GoalSuggestion,
+  GoalUpsertDto,
+  GrowthLevel,
+  SeasonalCheck,
+} from '@calc3d/shared';
 import { api } from '@/lib/api';
 
 /** Una meta del mes con lo real ya DERIVADO por el servidor. */
@@ -102,5 +108,21 @@ export function useMonthActuals(month: string) {
         { params: { month } },
       )).data,
     enabled: !!month,
+  });
+}
+
+/**
+ * Los clientes que llegaron en el mes, con cuándo y con qué. **Lazy**: solo se
+ * pide al abrir la lista. El número y la lista salen de la misma función del
+ * servidor (`llegadaDeCliente`), así que no pueden discrepar.
+ */
+export function useNewClients(month: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['goals', 'new-clients', month],
+    queryFn: async () =>
+      (await api.get<{ month: string; clients: ClienteNuevo[] }>('/goals/new-clients', {
+        params: { month },
+      })).data,
+    enabled: enabled && !!month,
   });
 }
