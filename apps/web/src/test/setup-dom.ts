@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
+import { sesionDePrueba } from './rol';
 
 /**
  * Lo que necesita un test de componente, y NADA más.
@@ -15,6 +16,27 @@ import { afterEach } from 'vitest';
 // `getAllBy...` del segundo test cuenta también las filas del primero: el test
 // que importa pasaría por los motivos equivocados.
 afterEach(cleanup);
+
+// La sesión: las pantallas preguntan el rol (`auth/permisos.tsx`) y los tests no
+// montan el `AuthProvider`. Es el Dueño salvo que el test diga `comoRol(...)`.
+afterEach(() => {
+  sesionDePrueba.rol = 'OWNER';
+});
+vi.mock('@/auth/AuthContext', () => ({
+  useAuth: () => ({
+    user: {
+      id: 'u1',
+      email: 'prueba@ejemplo.com',
+      name: 'Prueba',
+      organizationId: 'o1',
+      role: sesionDePrueba.rol,
+    },
+    loading: false,
+    login: vi.fn(),
+    refresh: vi.fn(),
+    logout: vi.fn(),
+  }),
+}));
 
 /**
  * CUÁNTO ESPERA UN `findBy*` / `waitFor` ANTES DE DARSE POR VENCIDO.

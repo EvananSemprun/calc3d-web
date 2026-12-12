@@ -33,8 +33,10 @@ import {
   Layers,
   ExternalLink,
 } from 'lucide-react';
+import { NOMBRE_ROL, puede, type Accion } from '@calc3d/shared';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/auth/AuthContext';
+import { Badge } from '@/components/ui';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { RateBadge } from '@/components/RateBadge';
 import { AnimatedBackground } from '@/components/AnimatedBackground';
@@ -59,6 +61,8 @@ const navGroups: {
      * en otra pestaña). Se dibuja como botón y `to` queda solo como clave.
      */
     onSelect?: () => void;
+    /** Sin este permiso el ítem no se dibuja. */
+    accion?: Accion;
   }[];
 }[] = [
   { items: [{ to: '/', label: 'Calculadora', icon: Calculator, end: true }] },
@@ -114,7 +118,7 @@ const navGroups: {
       { to: '/production', label: 'Producción', icon: Activity },
       // El generador de archivos .3mf es un servicio aparte (repo privado
       // `calc3d-generador`): se abre en otra pestaña con un pase de la API.
-      { to: '#generador-3d', label: 'Generador 3D', icon: ExternalLink, onSelect: abrirGenerador },
+      { to: '#generador-3d', label: 'Generador 3D', icon: ExternalLink, onSelect: abrirGenerador, accion: 'generator.open' },
       // El espejo de "Por cobrar": lo que TÚ debes por lo que encargaste.
       { to: '/compras', label: 'Compras', icon: FileText },
     ],
@@ -367,7 +371,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {navGroups.map((group, gi) => {
           const items = (
             <>
-              {group.items.map((item) => (
+              {group.items.filter((i) => !i.accion || (user && puede(user.role, i.accion))).map((item) => (
                 <NavItem key={item.to} item={{ ...item, end: item.end ?? false }} onNavigate={onNavigate} />
               ))}
             </>
@@ -411,7 +415,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="border-t border-border/70 p-3">
         <div className="px-2 pb-2 text-xs text-muted-foreground">
           {user?.email}
-          {user?.role === 'OWNER' ? ' · Dueño' : ' · Colaborador'}
+          {user && ` · ${NOMBRE_ROL[user.role]}`}
         </div>
         <button
           onClick={logout}
@@ -423,6 +427,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
     </>
   );
+}
+
+/** Fija en la barra de arriba: explica por qué no hay botones. */
+export function InsigniaSoloLectura() {
+  const { user } = useAuth();
+  if (user?.role !== 'READER') return null;
+  return <Badge variant="brand">Solo lectura</Badge>;
 }
 
 export function AppLayout() {
@@ -492,6 +503,7 @@ export function AppLayout() {
             <span className="font-display text-sm font-bold">Calc3D</span>
           </div>
           <div className="ml-auto flex items-center gap-3">
+            <InsigniaSoloLectura />
             <CommandPaletteButton />
             <RateBadge />
             <ThemeToggle withLabel />

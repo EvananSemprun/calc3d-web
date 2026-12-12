@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import type { Accion } from '@calc3d/shared';
+import { SiPuede } from '@/auth/permisos';
 import { cn } from '@/lib/utils';
 import { useCapaDescartable } from '@/components/capas-del-modal';
 
@@ -41,6 +43,20 @@ const buttonSizes: Record<ButtonSize, string> = {
 
 export const Button = React.forwardRef<
   HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: ButtonVariant;
+    size?: ButtonSize;
+    /** Qué permiso hace falta: sin él, el botón no se dibuja. */
+    accion?: Accion;
+  }
+>(({ accion, ...props }, ref) => {
+  const boton = <BotonBase ref={ref} {...props} />;
+  return accion ? <SiPuede accion={accion}>{boton}</SiPuede> : boton;
+});
+Button.displayName = 'Button';
+
+const BotonBase = React.forwardRef<
+  HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize }
 >(({ className, variant = 'default', size = 'default', children, ...props }, ref) => (
   <button
@@ -62,7 +78,7 @@ export const Button = React.forwardRef<
     <span className="relative inline-flex items-center justify-center gap-2">{children}</span>
   </button>
 ));
-Button.displayName = 'Button';
+BotonBase.displayName = 'BotonBase';
 
 export const Input = React.forwardRef<
   HTMLInputElement,

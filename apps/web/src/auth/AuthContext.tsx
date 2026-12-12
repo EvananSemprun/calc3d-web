@@ -1,13 +1,13 @@
 import * as React from 'react';
 import { api, clearTokens, getToken, getRefreshToken, setTokens } from '@/lib/api';
-import type { AuthTokensResponse, LoginDto } from '@calc3d/shared';
+import { rolSeguro, type AuthTokensResponse, type LoginDto, type Rol } from '@calc3d/shared';
 
 interface AuthUser {
   id: string;
   email: string;
   name: string;
   organizationId: string;
-  role: 'OWNER' | 'COLLABORATOR';
+  role: Rol;
 }
 
 interface MeResponse {
@@ -15,7 +15,8 @@ interface MeResponse {
   email: string;
   name: string;
   organizationId: string;
-  role: 'OWNER' | 'COLLABORATOR';
+  /** Sin tipar: puede ser un rol que este panel todavía no conoce. */
+  role: unknown;
 }
 
 interface AuthContextValue {
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: res.data.email,
       name: res.data.name,
       organizationId: res.data.organizationId,
-      role: res.data.role,
+      role: rolSeguro(res.data.role),
     });
   }, []);
 
