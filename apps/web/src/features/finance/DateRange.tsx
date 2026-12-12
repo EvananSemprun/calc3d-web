@@ -12,7 +12,7 @@ export type RangePreset =
   | 'RANGE'
   | 'ALL';
 
-const PRESET_LABELS: Record<RangePreset, string> = {
+export const PRESET_LABELS: Record<RangePreset, string> = {
   TODAY: 'Hoy',
   YESTERDAY: 'Ayer',
   WEEK: 'Esta semana',

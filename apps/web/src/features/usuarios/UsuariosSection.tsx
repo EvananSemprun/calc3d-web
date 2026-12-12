@@ -90,7 +90,7 @@ function Fila({ usuario: u, onClave }: { usuario: UserView; onClave: () => void 
     if (role === u.role) return;
     const ok = await confirm({
       title: `¿Cambiar a ${u.name} a ${NOMBRE_ROL[role]}?`,
-      description: `${QUE_PUEDE[role]} Vale desde su próximo clic.`,
+      description: `${QUE_PUEDE[role]} Vale al instante. Si tiene el panel abierto, tiene que recargarlo para ver el cambio.`,
       confirmLabel: 'Cambiar rol',
     });
     if (ok) {

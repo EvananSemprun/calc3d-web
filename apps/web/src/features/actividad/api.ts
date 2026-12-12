@@ -5,6 +5,8 @@ import { api } from '@/lib/api';
 export interface FiltroDeActividad {
   role?: Rol;
   userId?: string;
+  from?: string;
+  to?: string;
 }
 
 export function useActividad(filtro: FiltroDeActividad) {

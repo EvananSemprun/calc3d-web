@@ -7,6 +7,7 @@ import { ETIQUETA_ACCION, type ActividadView } from '@calc3d/shared';
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { get }, apiErrorMessage: () => 'falló' }));
+const { PRESET_LABELS } = await import('@/features/finance/DateRange');
 const { ActividadSection } = await import('./ActividadSection');
 
 const fila = (over: Partial<ActividadView>): ActividadView => ({
@@ -73,5 +74,17 @@ describe('Actividad', () => {
     await waitFor(() => expect(get).toHaveBeenCalledWith('/activity', { params: { role: 'OPERATOR' } }));
     elegir('Filtrar por usuario', 'Ana');
     await waitFor(() => expect(get).toHaveBeenCalledWith('/activity', { params: { role: 'OPERATOR', userId: 'u2' } }));
+  });
+
+  it('filtra por un día en el servidor; por defecto no recorta', async () => {
+    await renglon('orders.create');
+    expect(get).toHaveBeenCalledWith('/activity', { params: {} });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Período' }));
+    // Con 8 opciones el Select lleva buscador, y ahí se elige en `mouseDown`.
+    fireEvent.mouseDown(screen.getByRole('option', { name: PRESET_LABELS.DAY }));
+    fireEvent.change(await screen.findByLabelText('Día'), { target: { value: '2026-12-10' } });
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith('/activity', { params: { from: '2026-12-10', to: '2026-12-10' } }),
+    );
   });
 });

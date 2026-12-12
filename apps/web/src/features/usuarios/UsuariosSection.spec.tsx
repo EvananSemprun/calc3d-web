@@ -88,6 +88,7 @@ describe('Usuarios', () => {
     await montar();
     elegir('Rol de Ana', /Lector/);
     expect(mocks.patch).not.toHaveBeenCalled();
+    expect(await screen.findByText(/tiene que recargarlo para ver el cambio/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Cambiar rol' }));
     await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith('/users/u2/role', { role: 'READER' }));
   });

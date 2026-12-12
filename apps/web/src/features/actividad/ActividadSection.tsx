@@ -14,6 +14,7 @@ import {
   Select,
   TableSkeleton,
 } from '@/components/ui';
+import { DateRangePicker, useDateRange } from '@/features/finance/DateRange';
 import { useUsuarios } from '@/features/usuarios/api';
 import { apiErrorMessage } from '@/lib/api';
 import { momento } from '@/lib/momento';
@@ -39,7 +40,13 @@ export function ActividadSection() {
   const [role, setRole] = useState<Rol | ''>('');
   const [userId, setUserId] = useState('');
   const { data: usuarios = [] } = useUsuarios();
-  const q = useActividad({ ...(role ? { role } : {}), ...(userId ? { userId } : {}) });
+  const rango = useDateRange('ALL');
+  const q = useActividad({
+    ...(role ? { role } : {}),
+    ...(userId ? { userId } : {}),
+    ...(rango.from ? { from: rango.from } : {}),
+    ...(rango.to ? { to: rango.to } : {}),
+  });
   const filas = q.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -78,6 +85,7 @@ export function ActividadSection() {
               </option>
             ))}
           </Select>
+          <DateRangePicker range={rango} />
         </FilterBar>
 
         {q.isLoading ? (
@@ -89,7 +97,7 @@ export function ActividadSection() {
             icon={History}
             title="Sin actividad"
             description={
-              role || userId
+              role || userId || rango.from || rango.to
                 ? 'Nada coincide con los filtros.'
                 : 'Los cambios que haga cada persona van a aparecer aquí.'
             }
