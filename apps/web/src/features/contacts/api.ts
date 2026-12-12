@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ContactTypeDto } from '@calc3d/shared';
+import type { ContactTypeDto, OrderStatusDto } from '@calc3d/shared';
 import { api } from '@/lib/api';
 
 export interface Contact {
@@ -19,11 +19,10 @@ export interface Contact {
 }
 
 export interface ContactHistory {
-  quotes: { id: string; name: string; status: string; createdAt: string; totals: unknown }[];
   orders: {
     id: string;
     code: number;
-    status: string;
+    status: OrderStatusDto;
     createdAt: string;
     total: number;
     paid: number;

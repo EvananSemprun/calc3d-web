@@ -5,6 +5,7 @@ import { ArrowLeft, Pencil, Trash2, Phone, MessageCircle } from 'lucide-react';
 import { api, apiErrorMessage } from '@/lib/api';
 import { useMoney } from '@/features/settings/useSettings';
 import { useContact, CONTACT_TYPE } from '@/features/contacts/api';
+import { ORDER_STATUS } from '@/features/orders/api';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, PageSkeleton, Stat } from '@/components/ui';
 import { useConfirm } from '@/components/overlays';
 import { PointsMap } from '@/components/LeafletMap';
@@ -135,8 +136,7 @@ export function ContactDetailPage() {
       </div>
 
       {/* Historial */}
-      <div className="grid grid-cols-3 gap-3">
-        <Stat label="Presupuestos" value={String(history.quotes.length)} />
+      <div className="grid grid-cols-2 gap-3">
         <Stat label="Encargos" value={String(history.orders.length)} accent="yellow" />
         <Stat label="Ventas" value={String(history.sales.length)} accent="success" />
       </div>
@@ -164,7 +164,9 @@ export function ContactDetailPage() {
                     onClick={() => navigate(`/orders/${o.id}`)}
                   >
                     <td className="px-4 py-3 font-mono">#{o.code}</td>
-                    <td className="px-4 py-3">{o.status}</td>
+                    <td className="px-4 py-3">
+                      <span className={ORDER_STATUS[o.status].tone}>{ORDER_STATUS[o.status].label}</span>
+                    </td>
                     <td className="px-4 py-3 text-right">{money(o.total)}</td>
                     <td className="px-4 py-3 text-right">
                       {o.balance > 0 ? (
@@ -177,23 +179,6 @@ export function ContactDetailPage() {
                 ))}
               </tbody>
             </table>
-          </CardContent>
-        </Card>
-      )}
-
-      {history.quotes.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Presupuestos</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1.5 p-4 text-sm">
-            {/* Sin enlace: la pantalla de presupuestos ya no existe (la calculadora es una sola). */}
-            {history.quotes.map((q) => (
-              <div key={q.id} className="flex items-center justify-between rounded-lg px-2 py-1.5">
-                <span>{q.name}</span>
-                <Badge variant="outline">{q.status}</Badge>
-              </div>
-            ))}
           </CardContent>
         </Card>
       )}
