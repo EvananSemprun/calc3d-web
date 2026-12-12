@@ -2714,6 +2714,23 @@ cliente**, publica la ganancia del negocio.
   `downloadFile()`. **Alerta proactiva** `CampaignAlert` en el Dashboard (campañas
   `LOSS`/`AT_RISK` con inversión > 0 → `/campaigns`).
 
+### Roles en el panel (2026-12-11, `auth/permisos.tsx`)
+
+- El mapa es el de `shared` (`puede(rol, accion)`), el mismo con el que la API niega.
+  Esconder un botón es comodidad: **la seguridad la pone la API**.
+- **Un botón que escribe lleva `accion`**: `<Button accion="orders.delete">` no se dibuja
+  sin permiso. Para lo que no es un `Button`, `<SiPuede accion sino?>`; para decidir en
+  código, `usePuede(accion)`; para dejar un formulario a la vista pero sin tocar,
+  `<BloqueEditable editable>`.
+- ⚠️ **Rol desconocido o sesión sin rol = Lector.** Nunca al revés.
+- Configuración → **Usuarios, Accesos y Actividad** (`features/{usuarios,accesos,actividad}`)
+  solo aparecen para el Dueño. Las demás secciones se ven sin poder tocarlas, salvo
+  Cuenta y Datos (descargar es leer).
+- **En los tests la sesión es el Dueño**; `comoRol('READER')` (`test/rol.ts`) la cambia
+  hasta que termina el test. Una pantalla nueva con escrituras se suma a la tabla de
+  `pages/administracion.roles.spec.tsx`.
+- `lib/momento.ts` formatea un INSTANTE con hora de Venezuela (no un día de negocio).
+
 ### Auth / seguridad (front)
 - `lib/api.ts`: interceptor que ante 401 llama `/auth/refresh` UNA vez (single-flight
   con `refreshPromise`) y reintenta; `AuthContext` hace logout server-side. **No hay
