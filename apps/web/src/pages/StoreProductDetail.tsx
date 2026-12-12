@@ -11,6 +11,7 @@ import {
   slugify,
   type StoreProductKind,
 } from '@calc3d/shared';
+import { BloqueEditable, SiPuede, usePuede } from '@/auth/permisos';
 import { api, apiErrorMessage } from '@/lib/api';
 import { notify } from '@/components/toast';
 import { useConfirm } from '@/components/overlays';
@@ -93,6 +94,9 @@ export function StoreProductDetailPage() {
   const opcionesDeCategorias = arbolDeCategorias(categories);
   const { data: status } = useStoreStatus();
   const update = useUpdateStoreProduct(id);
+  const puedeEditar = usePuede('store.product.update');
+  const puedePublicar = usePuede('store.product.publish');
+  const puedePrecioPublicado = usePuede('store.product.pricePublished');
   const remove = useDeleteStoreProduct();
   const reorderImages = useReorderStoreImages(id);
   const invalidate = useStoreInvalidate();
@@ -182,6 +186,9 @@ export function StoreProductDetailPage() {
   const usdt = useUsdt();
 
   if (isLoading || !product) return <PageSkeleton />;
+
+  // Lo mismo que exige la API: el precio de uno PUBLICADO lo cambia solo el Dueño.
+  const precioEditable = puedeEditar && (puedePrecioPublicado || !product.visible);
 
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -408,12 +415,18 @@ export function StoreProductDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Switch
-            checked={form.visible}
-            onChange={(v) => set('visible', v)}
-            label={form.visible ? 'Publicado' : 'Borrador'}
-          />
-          <Button onClick={guardar} disabled={update.isPending}>
+          {puedePublicar ? (
+            <Switch
+              checked={form.visible}
+              onChange={(v) => set('visible', v)}
+              label={form.visible ? 'Publicado' : 'Borrador'}
+            />
+          ) : (
+            <Badge variant={form.visible ? 'success' : 'outline'}>
+              {form.visible ? 'Publicado' : 'Borrador'}
+            </Badge>
+          )}
+          <Button accion="store.product.update" onClick={guardar} disabled={update.isPending}>
             {update.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
           {/* ⚠️ Documento INTERNO: lleva costos y márgenes. Solo aparece si la
@@ -427,12 +440,13 @@ export function StoreProductDetailPage() {
               <Download className="h-4 w-4" /> Desglose interno
             </Button>
           )}
-          <Button variant="outline" onClick={borrar} disabled={remove.isPending}>
+          <Button accion="store.product.delete" variant="outline" onClick={borrar} disabled={remove.isPending}>
             <Trash2 className="h-4 w-4" /> Borrar
           </Button>
         </div>
       </div>
 
+      <BloqueEditable editable={puedeEditar}>
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="space-y-5">
           <Card>
@@ -521,7 +535,7 @@ export function StoreProductDetailPage() {
                 label="Categoría"
                 hint={
                   categories.length === 0
-                    ? 'Todavía no hay ninguna: creá la primera con el botón de al lado'
+                    ? 'Todavía no hay ninguna: crea la primera con el botón de al lado'
                     : undefined
                 }
               >
@@ -546,7 +560,7 @@ export function StoreProductDetailPage() {
                       )),
                     ])}
                   </Select>
-                  <Button variant="outline" onClick={() => setCategorias(true)}>
+                  <Button accion="store.catalog.manage" variant="outline" onClick={() => setCategorias(true)}>
                     <Tags className="h-4 w-4" /> Gestionar
                   </Button>
                 </div>
@@ -582,14 +596,15 @@ export function StoreProductDetailPage() {
                         Portada
                       </span>
                     )}
-                    <button
+                    <SiPuede accion="store.product.update"><button
                       type="button"
                       onClick={() => quitarFoto(img.id)}
                       aria-label={`Quitar la foto ${i + 1}`}
                       className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-background/90 text-destructive opacity-100 ring-1 ring-border transition-opacity sm:opacity-0 sm:focus-visible:opacity-100 sm:group-hover:opacity-100"
                     >
                       <X className="h-4 w-4" />
-                    </button>
+                    </button></SiPuede>
+                    <SiPuede accion="store.product.update">
                     <ReorderControls
                       className="absolute inset-x-1 bottom-1 justify-center rounded-md bg-background/85 py-0.5 backdrop-blur-sm"
                       index={i}
@@ -598,9 +613,10 @@ export function StoreProductDetailPage() {
                       firstLabel="Usar como portada"
                       onMove={(to) => moverFoto(i, to)}
                     />
+                    </SiPuede>
                   </div>
                 ))}
-                {fotosBase.length < STORE_IMAGE_MAX_COUNT && (
+                {puedeEditar && fotosBase.length < STORE_IMAGE_MAX_COUNT && (
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
@@ -639,6 +655,7 @@ export function StoreProductDetailPage() {
             storageReady={!!status?.storageReady}
             onSubirFoto={subirFotoOpcion}
             onQuitarFoto={quitarFotoOpcion}
+            precioEditable={precioEditable}
           />
         </div>
 
@@ -646,8 +663,14 @@ export function StoreProductDetailPage() {
           <Card>
             <CardHeader>
               <CardTitle>Precio y entrega</CardTitle>
+              {puedeEditar && !precioEditable && (
+                <p className="text-sm text-muted-foreground">
+                  El precio de un producto publicado lo cambia el Dueño.
+                </p>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
+              <BloqueEditable editable={precioEditable}>
               <Field
                 label="Precio de venta (USD)"
                 required
@@ -672,6 +695,7 @@ export function StoreProductDetailPage() {
                   step={0.5}
                 />
               </Field>
+              </BloqueEditable>
               <Field label="Días de producción" hint="Se produce bajo pedido: no hay stock">
                 <NumberInput
                   value={form.leadTimeDays}
@@ -680,6 +704,7 @@ export function StoreProductDetailPage() {
                   step={1}
                 />
               </Field>
+              <BloqueEditable editable={precioEditable}>
               <Field label="Cantidad mínima">
                 <NumberInput
                   value={form.minQty}
@@ -688,6 +713,7 @@ export function StoreProductDetailPage() {
                   step={1}
                 />
               </Field>
+              </BloqueEditable>
             </CardContent>
           </Card>
 
@@ -715,6 +741,7 @@ export function StoreProductDetailPage() {
                   <span className="w-10" />
                 </div>
               )}
+              <BloqueEditable editable={precioEditable}>
               {tramos.map((t, i) => {
                 const descuento = descuentoDelTramo(t);
                 return (
@@ -740,6 +767,7 @@ export function StoreProductDetailPage() {
                       />
                       {descuento && <p className="text-xs text-muted-foreground">{descuento}</p>}
                     </div>
+                    {precioEditable && (
                     <Button
                       variant="outline"
                       className="h-10 w-10 p-0"
@@ -748,16 +776,20 @@ export function StoreProductDetailPage() {
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
+                    )}
                   </div>
                 );
               })}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setTramos((ts) => [...ts, { minQty: 0, unitPriceUsd: 0 }])}
-              >
-                <Plus className="h-4 w-4" /> Agregar tramo
-              </Button>
+              {precioEditable && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setTramos((ts) => [...ts, { minQty: 0, unitPriceUsd: 0 }])}
+                >
+                  <Plus className="h-4 w-4" /> Agregar tramo
+                </Button>
+              )}
+              </BloqueEditable>
             </CardContent>
           </Card>
 
@@ -837,6 +869,8 @@ export function StoreProductDetailPage() {
         </div>
       </div>
 
+      </BloqueEditable>
+
       <StoreCategoriesModal open={categorias} onOpenChange={setCategorias} />
     </div>
   );
@@ -863,13 +897,18 @@ function OpcionesEditor({
   storageReady,
   onSubirFoto,
   onQuitarFoto,
+  precioEditable,
 }: {
   grupos: GrupoEdit[];
   onChange: (g: GrupoEdit[]) => void;
   storageReady: boolean;
   onSubirFoto: (optionId: string, file: File | undefined) => void | Promise<void>;
   onQuitarFoto: (imageId: string) => void | Promise<void>;
+  /** Sin esto, lo que SUMA al precio (los recargos y dónde están) no se toca. */
+  precioEditable: boolean;
 }) {
+  const tieneRecargo = (g: GrupoEdit) => g.options.some((o) => o.priceDeltaUsd !== 0);
+
   const setGrupo = (i: number, patch: Partial<GrupoEdit>) =>
     onChange(grupos.map((g, gi) => (gi === i ? { ...g, ...patch } : g)));
 
@@ -908,6 +947,7 @@ function OpcionesEditor({
                 checked={grupo.required}
                 onChange={(v) => setGrupo(gi, { required: v })}
                 label="Obligatorio"
+                disabled={!precioEditable && tieneRecargo(grupo)}
               />
               <Switch
                 checked={grupo.drivesPhoto}
@@ -915,8 +955,10 @@ function OpcionesEditor({
                 label="Este grupo define la foto"
               />
               <Button
+                accion="store.product.update"
                 variant="outline"
                 className="ml-auto"
+                disabled={!precioEditable && tieneRecargo(grupo)}
                 onClick={() => onChange(grupos.filter((_, i) => i !== gi))}
               >
                 <Trash2 className="h-4 w-4" /> Quitar grupo
@@ -948,6 +990,7 @@ function OpcionesEditor({
                       min={0}
                       step={0.5}
                       aria-label="Recargo en dólares"
+                      disabled={!precioEditable}
                     />
                     {/*
                       Días PROPIOS de esta opción. Vacío = no cambia el plazo y manda el
@@ -985,9 +1028,11 @@ function OpcionesEditor({
                         sin color
                       </button>
                     )}
+                    <SiPuede accion="store.product.update">
                     <button
                       type="button"
                       aria-label="Quitar opción"
+                      disabled={!precioEditable && op.priceDeltaUsd !== 0}
                       className="ml-auto text-muted-foreground hover:text-destructive"
                       onClick={() =>
                         setGrupo(gi, { options: grupo.options.filter((_, i) => i !== oi) })
@@ -995,6 +1040,7 @@ function OpcionesEditor({
                     >
                       <X className="h-4 w-4" />
                     </button>
+                    </SiPuede>
                   </div>
                   {grupo.drivesPhoto && (
                     <FotoDeOpcion
@@ -1007,6 +1053,7 @@ function OpcionesEditor({
                 </div>
               ))}
               <Button
+                accion="store.product.update"
                 variant="outline"
                 onClick={() =>
                   setGrupo(gi, {
@@ -1024,6 +1071,7 @@ function OpcionesEditor({
         ))}
 
         <Button
+          accion="store.product.update"
           variant="outline"
           onClick={() =>
             onChange([
@@ -1070,14 +1118,14 @@ function FotoDeOpcion({
           className="group relative h-12 w-12 overflow-hidden rounded-md border border-border"
         >
           <img src={img.url} alt={img.alt ?? ''} className="h-full w-full object-cover" />
-          <button
+          <SiPuede accion="store.product.update"><button
             type="button"
             aria-label={`Quitar la foto de ${opcion.value || 'la opción'}`}
             onClick={() => onQuitar(img.id)}
             className="absolute right-0.5 top-0.5 grid h-5 w-5 place-items-center rounded-full bg-background/90 text-destructive ring-1 ring-border"
           >
             <X className="h-3 w-3" />
-          </button>
+          </button></SiPuede>
         </div>
       ))}
       <button
@@ -1086,7 +1134,7 @@ function FotoDeOpcion({
         disabled={sinGuardar || !storageReady}
         title={
           sinGuardar
-            ? 'Guardá el producto primero para poder subir la foto de este color'
+            ? 'Guarda el producto primero para poder subir la foto de este color'
             : !storageReady
               ? 'El almacenamiento no está configurado en el servidor'
               : undefined
@@ -1096,7 +1144,7 @@ function FotoDeOpcion({
         <ImagePlus className="h-4 w-4" />
       </button>
       {sinGuardar && (
-        <span className="text-xs text-muted-foreground">Guardá primero para subir su foto</span>
+        <span className="text-xs text-muted-foreground">Guarda primero para subir su foto</span>
       )}
       <input
         ref={fileRef}
@@ -1153,17 +1201,17 @@ function SpecsEditor({
               onChange={(ev) => set(i, { value: ev.target.value })}
               aria-label={`Valor de la especificación ${i + 1}`}
             />
-            <button
+            <SiPuede accion="store.product.update"><button
               type="button"
               aria-label={`Quitar la especificación ${i + 1}`}
               className="text-muted-foreground hover:text-destructive"
               onClick={() => onChange(specs.filter((_, j) => j !== i))}
             >
               <X className="h-4 w-4" />
-            </button>
+            </button></SiPuede>
           </div>
         ))}
-        <Button variant="outline" onClick={() => onChange([...specs, { label: '', value: '' }])}>
+        <Button accion="store.product.update" variant="outline" onClick={() => onChange([...specs, { label: '', value: '' }])}>
           <Plus className="h-4 w-4" /> Agregar dato
         </Button>
       </CardContent>

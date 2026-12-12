@@ -35,6 +35,7 @@ export function CalculatorScreen() {
         </div>
         <div className="flex gap-2">
           <Button
+            accion="store.product.create"
             variant="accent"
             onClick={() => setProductOpen(true)}
             disabled={!listo}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Copy, Eye, EyeOff, ImageOff, Plus, Store as StoreIcon, Tags, Zap } from 'lucide-react';
 import { arbolDeCategorias, categoriaConSusHijas, etiquetaDeHija } from '@calc3d/shared';
+import { usePuede } from '@/auth/permisos';
 import { useMoney } from '@/features/settings/useSettings';
 import { useUsdt } from '@/features/settings/useUsdt';
 import { apiErrorMessage } from '@/lib/api';
@@ -120,6 +121,7 @@ export function StorePage() {
   // Reordenar con la lista filtrada sería mentiroso: "mover antes" movería el
   // producto respecto a lo que se ve, no respecto a la vitrina real. Con filtro
   // activo los controles se ocultan y se explica por qué.
+  const puedeOrdenar = usePuede('store.catalog.manage');
   const filtrando = !!categoriaSegura || filtro !== 'todos';
 
   const mover = async (from: number, to: number) => {
@@ -163,13 +165,13 @@ export function StorePage() {
           </div>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-          <Button variant="outline" onClick={() => setCategorias(true)}>
+          <Button accion="store.catalog.manage" variant="outline" onClick={() => setCategorias(true)}>
             <Tags className="h-4 w-4" /> Categorías
           </Button>
-          <Button variant="outline" onClick={() => setFlash(true)}>
+          <Button accion="settings.manage" variant="outline" onClick={() => setFlash(true)}>
             <Zap className="h-4 w-4" /> Flash Sale
           </Button>
-          <Button onClick={nuevo} disabled={create.isPending}>
+          <Button accion="store.product.create" onClick={nuevo} disabled={create.isPending}>
             <Plus className="h-4 w-4" /> Nuevo producto
           </Button>
         </div>
@@ -243,6 +245,7 @@ export function StorePage() {
         {categoriaSegura && (
           <div className="col-span-full grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             <Button
+              accion="store.product.publish"
               variant="outline"
               onClick={() => cambiarCategoria(true)}
               disabled={borradoresDeLaCategoria === 0 || visibilidad.isPending}
@@ -250,6 +253,7 @@ export function StorePage() {
               <Eye className="h-4 w-4" /> Publicar todo ({borradoresDeLaCategoria})
             </Button>
             <Button
+              accion="store.product.publish"
               variant="outline"
               onClick={() => cambiarCategoria(false)}
               disabled={publicadosDeLaCategoria === 0 || visibilidad.isPending}
@@ -274,9 +278,9 @@ export function StorePage() {
         />
       ) : (
         <>
-          {filtrando && products.length > 1 && (
+          {puedeOrdenar && filtrando && products.length > 1 && (
             <p className="text-xs text-muted-foreground">
-              Para cambiar el orden de la vitrina, quitá los filtros.
+              Para cambiar el orden de la vitrina, quita los filtros.
             </p>
           )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -286,7 +290,7 @@ export function StorePage() {
                 product={p}
                 money={money}
                 percent={percent}
-                orden={filtrando ? null : { index: i, total: products.length, onMove: mover }}
+                orden={filtrando || !puedeOrdenar ? null : { index: i, total: products.length, onMove: mover }}
               />
             ))}
           </div>
@@ -323,6 +327,7 @@ function StoreCard({
   const enUsdt = usdt.enUsdt(precio);
   // Publicar sin entrar a la ficha (2026-12-01): el PATCH es parcial, viaja solo `visible`.
   const actualizar = useUpdateStoreProduct(product.id);
+  const puedePublicar = usePuede('store.product.publish');
   const publicar = async (visible: boolean) => {
     try {
       await actualizar.mutateAsync({ visible });
@@ -388,6 +393,7 @@ function StoreCard({
       </Link>
       {/* HERMANO del enlace, como «Copiar texto»: dentro, tocarlo abriría la ficha. El
           estado se lee en el texto Y en el color: un interruptor solo no dice en qué está. */}
+      {puedePublicar ? (
       <Switch
         className="absolute left-2 top-2 rounded-md border border-border bg-background/90 py-0.5 pl-1 pr-2 text-xs font-medium"
         checked={product.visible}
@@ -396,6 +402,11 @@ function StoreCard({
         ariaLabel={`Publicar ${product.name}`}
         label={product.visible ? 'Publicado' : 'Borrador'}
       />
+      ) : (
+        <span className="absolute left-2 top-2 rounded-md border border-border bg-background/90 px-2 py-0.5 text-xs font-medium">
+          {product.visible ? 'Publicado' : 'Borrador'}
+        </span>
+      )}
       {product.promoText?.trim() && (
         // HERMANO del enlace, no hijo: dentro, tocarlo abriría la ficha además de copiar
         // (y un <button> dentro de un <a> no es HTML válido). SIEMPRE visible, sin hover:

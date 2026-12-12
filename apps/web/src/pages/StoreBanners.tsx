@@ -6,6 +6,7 @@ import {
   type StoreBannerKind,
   type StoreBannerLinkType,
 } from '@calc3d/shared';
+import { SiPuede } from '@/auth/permisos';
 import {
   Badge,
   Button,
@@ -143,7 +144,7 @@ export function StoreBannersPage() {
             <p className="text-sm text-muted-foreground">Los que rotan en el carrusel de la tienda.</p>
           </div>
         </div>
-        <Button onClick={nuevo} disabled={!status?.storageReady}>
+        <Button accion="store.catalog.manage" onClick={nuevo} disabled={!status?.storageReady}>
           <Plus className="h-4 w-4" /> Nuevo banner
         </Button>
       </div>
@@ -187,15 +188,16 @@ export function StoreBannersPage() {
                     {b.linkValue ? `: ${b.linkValue}` : ''}
                   </p>
                   <div className="flex gap-2 pt-1">
-                    <Button variant="outline" size="sm" onClick={() => editar(b)}>
+                    <Button accion="store.catalog.manage" variant="outline" size="sm" onClick={() => editar(b)}>
                       <Pencil className="h-3.5 w-3.5" /> Editar
                     </Button>
-                    <Button variant="outline" size="sm" onClick={() => borrar(b)} aria-label={`Borrar ${b.title}`}>
+                    <Button accion="store.catalog.manage" variant="outline" size="sm" onClick={() => borrar(b)} aria-label={`Borrar ${b.title}`}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
               </Card>
+              <SiPuede accion="store.catalog.manage">
               <ReorderControls
                 className="absolute right-2 top-2 opacity-100 sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover:opacity-100"
                 index={i}
@@ -203,6 +205,7 @@ export function StoreBannersPage() {
                 onMove={(to) => mover(i, to)}
                 itemLabel="banner"
               />
+              </SiPuede>
             </div>
           ))}
         </div>

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Download, Lock, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { saldoAFavorDelAbono, usdDesdeMoneda, type CambioDeFicha, type OrderLineDto } from '@calc3d/shared';
+import { BloqueEditable, usePuede } from '@/auth/permisos';
 import { api, apiErrorMessage } from '@/lib/api';
 import { LineaDeMoneda } from '@/components/LineaDeMoneda';
 import { useMoney } from '@/features/settings/useSettings';
@@ -49,6 +50,13 @@ export function OrderDetailPage() {
   const [payOpen, setPayOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const confirm = useConfirm();
+  // Mismas reglas que la API (`reglas-de-encargo.ts`): uno entregado o cancelado
+  // lo edita solo el Dueño; uno entregado se sigue cobrando, uno cancelado no.
+  const editaCerrados = usePuede('orders.editClosed');
+  const puedeEditar = usePuede('orders.update');
+  const puedeAbonar = usePuede('orders.payment.create');
+  const puedeCancelar = usePuede('orders.cancel');
+  const puedeEmitir = usePuede('orders.settle');
   // Las fichas dan el tramo del mensaje de WhatsApp; sin ellas el mensaje sale sin esa frase.
   const { data: fichas } = useStoreProducts();
   const productosDeFicha = useMemo(() => fichas?.map(aProductoParaEncargo), [fichas]);
@@ -156,6 +164,9 @@ export function OrderDetailPage() {
 
   if (isLoading || !order) return <PageSkeleton />;
 
+  const cancelado = order.status === 'CANCELLED';
+  const editable = puedeEditar && (editaCerrados || (!cancelado && order.status !== 'DELIVERED'));
+
   return (
     <div className="space-y-5">
       <Link to="/orders" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
@@ -178,13 +189,14 @@ export function OrderDetailPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <BloqueEditable editable={editable} motivo="Tu rol no puede editar este encargo">
           <Select
             aria-label="Estado del encargo"
             className="w-44"
             value={order.status}
             onChange={(e) => patch.mutate({ status: e.target.value })}
           >
-            {ORDER_STATUS_OPTIONS.map((s) => (
+            {ORDER_STATUS_OPTIONS.filter((s) => puedeCancelar || cancelado || s.value !== 'CANCELLED').map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
               </option>
@@ -197,6 +209,7 @@ export function OrderDetailPage() {
             value={order.deliveryDate ? order.deliveryDate.slice(0, 10) : ''}
             onChange={(e) => patch.mutate({ deliveryDate: e.target.value || null })}
           />
+          </BloqueEditable>
           <Button variant="outline" onClick={shareWhatsApp} disabled={!order.client.phone} title={order.client.phone ? undefined : 'El cliente no tiene teléfono'}>
             <MessageCircle className="h-4 w-4" /> WhatsApp
           </Button>
@@ -212,10 +225,13 @@ export function OrderDetailPage() {
           >
             <Download className="h-4 w-4" /> Cotización
           </Button>
-          <Button variant="outline" onClick={emitDeliveryNote} disabled={settle.isPending}>
-            <Download className="h-4 w-4" />
-            {order.settledAt ? 'Nota de entrega' : 'Emitir nota de entrega'}
-          </Button>
+          {/* Emitirla cierra los Bs; ya emitida, descargarla es solo leer. */}
+          {(order.settledAt || puedeEmitir) && (
+            <Button variant="outline" onClick={emitDeliveryNote} disabled={settle.isPending}>
+              <Download className="h-4 w-4" />
+              {order.settledAt ? 'Nota de entrega' : 'Emitir nota de entrega'}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -267,9 +283,11 @@ export function OrderDetailPage() {
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>Artículos</CardTitle>
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-              <Pencil className="h-4 w-4" /> Editar
-            </Button>
+            {editable && (
+              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4" /> Editar
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="overflow-x-auto p-0">
             <table className="w-full text-sm">
@@ -302,9 +320,11 @@ export function OrderDetailPage() {
         <Card>
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>Abonos</CardTitle>
-            <Button variant="outline" size="sm" onClick={() => setPayOpen(true)}>
-              <Plus className="h-4 w-4" /> Abono
-            </Button>
+            {puedeAbonar && (editaCerrados || !cancelado) && (
+              <Button variant="outline" size="sm" onClick={() => setPayOpen(true)}>
+                <Plus className="h-4 w-4" /> Abono
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-2">
             {order.payments.length === 0 ? (
@@ -332,8 +352,10 @@ export function OrderDetailPage() {
                     </div>
                   </div>
                   <Button
+                    accion="orders.payment.delete"
                     variant="ghost"
                     size="icon"
+                    aria-label="Eliminar abono"
                     onClick={async () => {
                       if (await confirm({ title: '¿Eliminar este abono?' })) await borrarAbono(p.id);
                     }}
@@ -361,21 +383,24 @@ export function OrderDetailPage() {
             <p className="text-sm text-muted-foreground">
               Atribúyelo a una campaña para medir cómo le fue: lo vendido de este encargo suma al ROI de esa campaña.
             </p>
+            <BloqueEditable editable={editable}>
             <AttributionPicker
               value={{ originChannel: order.originChannel ?? null, campaignId: order.campaignId ?? null }}
               onChange={(v) => patch.mutate({ ...v })}
             />
+            </BloqueEditable>
           </CardContent>
         </Card>
 
         {/* ÚLTIMA a propósito: casi no se usa y el dueño la quiere al final
             (2026-11-07). El orden de la columna lo decide el uso, no el flujo. */}
-        <ProductionCard order={order} />
+        <ProductionCard order={order} editable={editable} />
         </div>
       </div>
 
       <div className="flex justify-end">
         <Button
+          accion="orders.delete"
           variant="outline"
           onClick={async () => {
             if (await confirm({ title: `¿Eliminar el encargo #${order.code}?` })) {

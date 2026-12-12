@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { BloqueEditable } from '@/auth/permisos';
 import {
   Button,
   Card,
@@ -26,7 +27,7 @@ import type { Order } from '@/features/orders/api';
  * mandan los que se tocaron — si se guardara 0 por defecto, la tasa de fallos
  * saldría siempre baja con datos que nadie midió.
  */
-export function ProductionCard({ order }: { order: Order }) {
+export function ProductionCard({ order, editable }: { order: Order; editable: boolean }) {
   const qc = useQueryClient();
   const { printers: printersQuery } = useCatalogData();
   const printers = printersQuery.data ?? [];
@@ -68,6 +69,7 @@ export function ProductionCard({ order }: { order: Order }) {
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
+        <BloqueEditable editable={editable}>
         <Field label="Impresora que lo hizo">
           <Select value={printerId} onChange={(e) => setPrinterId(e.target.value)}>
             <option value="">Sin especificar</option>
@@ -84,9 +86,12 @@ export function ProductionCard({ order }: { order: Order }) {
         >
           <NumberInputVacio value={reprints} onChange={setReprints} />
         </Field>
-        <Button onClick={() => guardar.mutate()} disabled={guardar.isPending}>
-          {guardar.isPending ? 'Guardando…' : 'Guardar'}
-        </Button>
+        {editable && (
+          <Button onClick={() => guardar.mutate()} disabled={guardar.isPending}>
+            {guardar.isPending ? 'Guardando…' : 'Guardar'}
+          </Button>
+        )}
+        </BloqueEditable>
       </CardContent>
     </Card>
   );

@@ -122,12 +122,12 @@ function CatalogView({ config }: { config: CatalogConfig }) {
         </div>
         {config.costDefinition ? (
           tipoDeGasto && (
-            <Button variant="accent" className="w-full sm:w-auto" onClick={() => setComprando(true)}>
+            <Button accion="expenses.manage" variant="accent" className="w-full sm:w-auto" onClick={() => setComprando(true)}>
               <Plus className="h-4 w-4" /> Registrar compra
             </Button>
           )
         ) : (
-          <Button variant="accent" className="w-full sm:w-auto" onClick={startCreate}>
+          <Button accion="catalogs.manage" variant="accent" className="w-full sm:w-auto" onClick={startCreate}>
             <Plus className="h-4 w-4" /> Agregar
           </Button>
         )}
@@ -178,12 +178,12 @@ function CatalogView({ config }: { config: CatalogConfig }) {
               </p>
               {config.costDefinition ? (
                 tipoDeGasto && (
-                  <Button variant="outline" size="sm" onClick={() => setComprando(true)}>
+                  <Button accion="expenses.manage" variant="outline" size="sm" onClick={() => setComprando(true)}>
                     <Plus className="h-4 w-4" /> Registrar compra
                   </Button>
                 )
               ) : (
-                <Button variant="outline" size="sm" onClick={startCreate}>
+                <Button accion="catalogs.manage" variant="outline" size="sm" onClick={startCreate}>
                   <Plus className="h-4 w-4" /> Agregar
                 </Button>
               )}
@@ -218,6 +218,7 @@ function CatalogView({ config }: { config: CatalogConfig }) {
                         <div className="flex justify-end gap-1">
                           <Tooltip label="Editar">
                             <Button
+                              accion="catalogs.manage"
                               variant="ghost"
                               size="icon"
                               aria-label={`Editar ${nombreDe(row, config.singular)}`}
@@ -229,6 +230,7 @@ function CatalogView({ config }: { config: CatalogConfig }) {
                           {config.route === 'components' && (
                             <Tooltip label="Unir con otro insumo">
                               <Button
+                                accion="catalogs.manage"
                                 variant="ghost"
                                 size="icon"
                                 aria-label={`Unir ${nombreDe(row, config.singular)} con otro insumo`}
@@ -243,6 +245,7 @@ function CatalogView({ config }: { config: CatalogConfig }) {
                           )}
                           <Tooltip label="Eliminar">
                             <Button
+                              accion="catalogs.manage"
                               variant="ghost"
                               size="icon"
                               aria-label={`Eliminar ${nombreDe(row, config.singular)}`}

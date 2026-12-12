@@ -143,7 +143,7 @@ export function StoreColeccionesPage() {
             </p>
           </div>
         </div>
-        <Button onClick={() => setForm(VACIO)}>
+        <Button accion="store.catalog.manage" onClick={() => setForm(VACIO)}>
           <Plus className="h-4 w-4" /> Nueva colección
         </Button>
       </div>
@@ -170,7 +170,7 @@ export function StoreColeccionesPage() {
               <p className="truncate text-sm text-muted-foreground">{c.titulo}</p>
               {ventanaTexto(c) && <p className="text-xs text-muted-foreground">{ventanaTexto(c)}</p>}
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button variant="outline" size="sm" onClick={() => editar(c)} aria-label={`Editar ${c.nombre}`}>
+                <Button accion="store.catalog.manage" variant="outline" size="sm" onClick={() => editar(c)} aria-label={`Editar ${c.nombre}`}>
                   <Pencil className="h-3.5 w-3.5" /> Editar
                 </Button>
                 <Button
@@ -183,6 +183,7 @@ export function StoreColeccionesPage() {
                 </Button>
                 {!c.esPrincipal && (
                   <Button
+                    accion="store.catalog.manage"
                     variant="outline"
                     size="sm"
                     onClick={() => hacerPrincipal(c)}
@@ -191,7 +192,7 @@ export function StoreColeccionesPage() {
                     <Star className="h-3.5 w-3.5" /> Hacer principal
                   </Button>
                 )}
-                <Button variant="outline" size="sm" onClick={() => borrar(c)} aria-label={`Borrar ${c.nombre}`}>
+                <Button accion="store.catalog.manage" variant="outline" size="sm" onClick={() => borrar(c)} aria-label={`Borrar ${c.nombre}`}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>

@@ -84,10 +84,11 @@ export function ContactDetailPage() {
               <MessageCircle className="h-4 w-4" /> WhatsApp
             </a>
           )}
-          <Button variant="outline" onClick={() => setEditing(true)}>
+          <Button accion="clients.update" variant="outline" onClick={() => setEditing(true)}>
             <Pencil className="h-4 w-4" /> Editar
           </Button>
           <Button
+            accion="clients.delete"
             variant="outline"
             onClick={async () => {
               if (await confirm({ title: `¿Eliminar a “${contact.name}”?` })) remove.mutate();

@@ -176,7 +176,7 @@ export function SalesPage() {
             </p>
           </div>
         </div>
-        <Button variant="accent" className="w-full sm:w-auto" onClick={() => setOpenManual(true)}>
+        <Button accion="sales.create" variant="accent" className="w-full sm:w-auto" onClick={() => setOpenManual(true)}>
           <Plus className="h-4 w-4" /> Registrar venta de mostrador
         </Button>
       </div>
@@ -298,7 +298,7 @@ export function SalesPage() {
                 }
                 action={
                   hayFiltros ? undefined : (
-                    <Button variant="accent" onClick={() => setOpenManual(true)}>
+                    <Button accion="sales.create" variant="accent" onClick={() => setOpenManual(true)}>
                       <Plus className="h-4 w-4" /> Registrar venta de mostrador
                     </Button>
                   )
@@ -349,12 +349,12 @@ export function SalesPage() {
                             <Tooltip label="Corregir venta">
                               {/* El Tooltip NO le da nombre accesible al botón: sin
                                   esto, ni un lector de pantalla ni un test lo encuentran. */}
-                              <Button variant="ghost" size="icon" aria-label="Corregir venta" onClick={() => setEditando(s)}>
+                              <Button accion="sales.update" variant="ghost" size="icon" aria-label="Corregir venta" onClick={() => setEditando(s)}>
                                 <Pencil className="h-4 w-4" />
                               </Button>
                             </Tooltip>
                             <Tooltip label="Eliminar venta">
-                              <Button variant="ghost" size="icon" onClick={() => borrar(s.id)}>
+                              <Button accion="sales.delete" variant="ghost" size="icon" onClick={() => borrar(s.id)}>
                                 <Trash2 className="h-4 w-4 text-destructive" />
                               </Button>
                             </Tooltip>
@@ -389,10 +389,10 @@ export function SalesPage() {
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="font-display font-bold tabular">{money(s.amount)}</div>
-                        <Button variant="ghost" size="icon" aria-label="Corregir venta" onClick={() => setEditando(s)}>
+                        <Button accion="sales.update" variant="ghost" size="icon" aria-label="Corregir venta" onClick={() => setEditando(s)}>
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" aria-label="Eliminar venta" onClick={() => borrar(s.id)}>
+                        <Button accion="sales.delete" variant="ghost" size="icon" aria-label="Eliminar venta" onClick={() => borrar(s.id)}>
                           <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>

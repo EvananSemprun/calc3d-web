@@ -29,3 +29,24 @@ export function SiPuede({
 }) {
   return <>{usePuede(accion) ? children : sino}</>;
 }
+
+/**
+ * Un pedazo de formulario que se ve pero no se toca: deshabilita TODO lo que
+ * tiene adentro. Para datos que el rol puede mirar y no cambiar.
+ */
+export function BloqueEditable({
+  editable,
+  motivo,
+  children,
+}: {
+  editable: boolean;
+  /** Por qué no se puede; sale al pasar el mouse. */
+  motivo?: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset className="contents" disabled={!editable} title={editable ? undefined : motivo}>
+      {children}
+    </fieldset>
+  );
+}

@@ -273,10 +273,10 @@ function RequestCard({
         <div className="flex flex-wrap items-center gap-2">
           {esNueva ? (
             <>
-              <Button onClick={onConfirmar} disabled={trabajando}>
+              <Button accion="store.requests.confirm" onClick={onConfirmar} disabled={trabajando}>
                 <Check className="size-4" /> Confirmar y crear encargo
               </Button>
-              <Button variant="ghost" onClick={onDescartar} disabled={trabajando}>
+              <Button accion="store.requests.discard" variant="ghost" onClick={onDescartar} disabled={trabajando}>
                 <X className="size-4" /> Descartar
               </Button>
             </>
@@ -287,7 +287,7 @@ function RequestCard({
                   Ver encargo #{r.order.code}
                 </Button>
               )}
-              <Button variant="ghost" onClick={onBorrar}>
+              <Button accion="store.requests.discard" variant="ghost" onClick={onBorrar}>
                 <Trash2 className="size-4" /> Borrar de la bandeja
               </Button>
             </>

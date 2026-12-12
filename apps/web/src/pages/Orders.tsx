@@ -72,7 +72,7 @@ export function OrdersPage() {
       title="Encargos"
       description={`Encargos con fecha de entrega, abonos y saldo. Por cobrar: ${money(pendiente)}.`}
       actions={
-        <Button variant="accent" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
+        <Button accion="orders.create" variant="accent" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
           <Plus className="h-4 w-4" /> Nuevo encargo
         </Button>
       }
@@ -111,7 +111,7 @@ export function OrdersPage() {
               icon={Package}
               description="Sin encargos todavía. Crea el primero para dejar de llevarlos por WhatsApp."
               action={
-                <Button variant="accent" onClick={() => setOpen(true)}>
+                <Button accion="orders.create" variant="accent" onClick={() => setOpen(true)}>
                   <Plus className="h-4 w-4" /> Nuevo encargo
                 </Button>
               }

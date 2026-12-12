@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Users, MapPin, Pencil } from 'lucide-react';
 import type { ContactTypeDto } from '@calc3d/shared';
+import { SiPuede } from '@/auth/permisos';
 import { api, apiErrorMessage } from '@/lib/api';
 import { useContacts, CONTACT_TYPE, CONTACT_TYPE_OPTIONS, type Contact } from '@/features/contacts/api';
 import {
@@ -79,7 +80,7 @@ export function ContactsPage() {
           >
             <MapPin className="h-4 w-4" /> Ver mapa
           </Link>
-          <Button variant="accent" onClick={() => setModal({ contact: null })}>
+          <Button accion="clients.create" variant="accent" onClick={() => setModal({ contact: null })}>
             <Plus className="h-4 w-4" /> Nuevo contacto
           </Button>
         </div>
@@ -133,7 +134,7 @@ export function ContactsPage() {
               }
               action={
                 !q && !ciudadSegura && filter === 'ALL' ? (
-                  <Button variant="accent" onClick={() => setModal({ contact: null })}>
+                  <Button accion="clients.create" variant="accent" onClick={() => setModal({ contact: null })}>
                     <Plus className="h-4 w-4" /> Nuevo contacto
                   </Button>
                 ) : undefined
@@ -180,7 +181,7 @@ export function ContactsPage() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <button
+                          <SiPuede accion="clients.update"><button
                             type="button"
                             aria-label={`Editar ${c.name}`}
                             title="Editar"
@@ -188,7 +189,7 @@ export function ContactsPage() {
                             onClick={() => setModal({ contact: c })}
                           >
                             <Pencil className="h-4 w-4" />
-                          </button>
+                          </button></SiPuede>
                         </td>
                       </tr>
                     ))}
@@ -220,14 +221,14 @@ export function ContactsPage() {
                     </div>
                     {c.lat != null && c.lng != null && <MapPin className="h-4 w-4 shrink-0 text-success" />}
                   </Link>
-                  <button
+                  <SiPuede accion="clients.update"><button
                     type="button"
                     aria-label={`Editar ${c.name}`}
                     className="shrink-0 p-2 text-muted-foreground transition-colors hover:text-brand-yellow-ink"
                     onClick={() => setModal({ contact: c })}
                   >
                     <Pencil className="h-4 w-4" />
-                  </button>
+                  </button></SiPuede>
                   </div>
                 ))}
               </div>
