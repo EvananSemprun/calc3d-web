@@ -127,8 +127,8 @@ export function SettingsPage() {
           {esDueno || active === 'cuenta' || active === 'datos' ? (
             <Active />
           ) : (
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
+            <div>
+              <p className="mb-3 text-sm text-muted-foreground">
                 Esta configuración la cambia el Dueño. Aquí la puedes consultar.
               </p>
               <BloqueEditable editable={false}>

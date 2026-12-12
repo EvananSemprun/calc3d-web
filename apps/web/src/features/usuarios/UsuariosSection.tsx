@@ -176,20 +176,27 @@ function Fila({ usuario: u, onClave }: { usuario: UserView; onClave: () => void 
 /** A la vista a propósito: el Dueño la tiene que copiar para pasársela a la persona. */
 function CampoContrasena({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="flex items-end gap-2">
-      <div className="min-w-0 flex-1">
-        <Field label="Contraseña" hint="Al menos 8 caracteres. Cópiala antes de guardar." required>
-          <Input
-            className="font-mono"
-            autoComplete="off"
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </Field>
+    <div className="space-y-1">
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label="Contraseña" required>
+            <Input
+              className="font-mono"
+              autoComplete="off"
+              aria-describedby="ayuda-contrasena"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+            />
+          </Field>
+        </div>
+        <Button type="button" variant="outline" onClick={() => onChange(generarContrasena())}>
+          Generar
+        </Button>
       </div>
-      <Button type="button" variant="outline" onClick={() => onChange(generarContrasena())}>
-        Generar
-      </Button>
+      {/* Fuera del `Field`: adentro, la ayuda empuja el botón debajo del campo. */}
+      <p id="ayuda-contrasena" className="text-xs text-muted-foreground">
+        Al menos 8 caracteres. Cópiala antes de guardar.
+      </p>
     </div>
   );
 }
