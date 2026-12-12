@@ -8,6 +8,8 @@ import {
   Coins,
   Database,
   Download,
+  History,
+  KeyRound,
   Pencil,
   PiggyBank,
   Plus,
@@ -16,6 +18,7 @@ import {
   Sprout,
   Trash2,
   User,
+  Users,
   Wallet,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -35,6 +38,9 @@ import { CounterpartiesCard } from '@/features/cash/CounterpartiesCard';
 import { CashAccountsCard } from '@/features/cash/CashAccountsCard';
 import { RolloEstimadoCard } from '@/features/filament/RolloEstimadoCard';
 import { TiposDeCarreteCard } from '@/features/filament/TiposDeCarreteCard';
+import { AccesosSection } from '@/features/accesos/AccesosSection';
+import { ActividadSection } from '@/features/actividad/ActividadSection';
+import { UsuariosSection } from '@/features/usuarios/UsuariosSection';
 import { useAuth } from '@/auth/AuthContext';
 import { monedaPorDefectoFantasma } from '@/features/settings/monedaFantasma';
 import {
@@ -56,7 +62,8 @@ import { notify } from '@/components/toast';
 import { todayKey } from '@/lib/today';
 
 export function SettingsPage() {
-  const sections = [
+  const esDueno = useEsDueno();
+  const todas = [
     { key: 'cuenta', label: 'Cuenta', icon: User, Comp: MyAccount },
     { key: 'calculo', label: 'Cálculo', icon: SlidersHorizontal, Comp: GeneralSettings },
     { key: 'moneda', label: 'Moneda', icon: Coins, Comp: CurrencySettings },
@@ -66,14 +73,18 @@ export function SettingsPage() {
     { key: 'productos', label: 'Productos', icon: Boxes, Comp: ProductSettings },
     { key: 'negocio', label: 'Negocio', icon: Building2, Comp: BusinessSettings },
     { key: 'datos', label: 'Datos', icon: Database, Comp: DataSettings },
+    { key: 'usuarios', label: 'Usuarios', icon: Users, Comp: UsuariosSection, soloDueno: true },
+    { key: 'accesos', label: 'Accesos', icon: KeyRound, Comp: AccesosSection, soloDueno: true },
+    { key: 'actividad', label: 'Actividad', icon: History, Comp: ActividadSection, soloDueno: true },
   ] as const;
-  type SectionKey = (typeof sections)[number]['key'];
-  const esDueno = useEsDueno();
+  type SectionKey = (typeof todas)[number]['key'];
+  const sections = todas.filter((s) => esDueno || !('soloDueno' in s));
   // `?seccion=moneda` abre directo esa sección (lo usan los "Primeros pasos" del Dashboard).
   const [params] = useSearchParams();
   const pedida = sections.find((s) => s.key === params.get('seccion'))?.key;
   const [active, setActive] = useState<SectionKey>(pedida ?? 'cuenta');
-  const Active = sections.find((s) => s.key === active)!.Comp;
+  // Si la elegida ya no está (le cambiaron el rol con la pantalla abierta), Cuenta.
+  const Active = (sections.find((s) => s.key === active) ?? sections[0]).Comp;
 
   return (
     <div className="space-y-5">

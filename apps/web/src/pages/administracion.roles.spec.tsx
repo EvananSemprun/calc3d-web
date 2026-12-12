@@ -126,6 +126,7 @@ const CUENTA = {
 };
 
 const RESPUESTAS: Record<string, unknown> = {
+  '/users': [],
   '/cash': CAJA,
   '/loans/overview': DEUDA,
   '/goals': METAS,
@@ -175,6 +176,7 @@ const hay = (name: RegExp) => screen.queryAllByRole('button', { name }).length >
 
 beforeEach(() => {
   localStorage.clear();
+  mocks.get.mockReset();
   mocks.patch.mockReset();
 });
 
@@ -280,6 +282,16 @@ describe('Configuración', () => {
       montar(rol, <SettingsPage />, '/?seccion=datos');
       expect(await screen.findByRole('button', { name: /Respaldo completo/ })).toBeEnabled();
       expect(hay(/Sembrar catálogo/)).toBe(siembra);
+    },
+  );
+
+  it.each<[Rol, boolean]>([['OWNER', true], ['OPERATOR', false], ['READER', false]])(
+    '%s: Usuarios, Accesos y Actividad en el menú = %s, también pidiéndolas por la dirección',
+    async (rol, visible) => {
+      montar(rol, <SettingsPage />, '/?seccion=usuarios');
+      await screen.findByRole('button', { name: 'Cuenta' });
+      expect(['Usuarios', 'Accesos', 'Actividad'].map((n) => hay(new RegExp(`^${n}$`)))).toEqual([visible, visible, visible]);
+      expect(mocks.get.mock.calls.some(([url]) => url === '/users')).toBe(visible);
     },
   );
 });
