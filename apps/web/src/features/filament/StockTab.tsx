@@ -28,6 +28,7 @@ import {
   type ValorDelInventario,
   type SuggestedPurchaseLine,
 } from '@calc3d/shared';
+import { SiPuede, usePuede } from '@/auth/permisos';
 import {
   Badge,
   Button,
@@ -126,6 +127,8 @@ export function StockTab() {
   const stockFallo = stockQuery.isError;
   const { data: resumen } = useFilamentSummary(month);
   const { data: estado, isError: estadoFallo } = useFilamentMonthStatus(month);
+  const puedeContar = usePuede('filament.manage');
+  const puedeFichas = usePuede('catalogs.manage');
   const cerrar = useCloseStockMonth();
   const reabrir = useReopenStockMonth();
   const descontinuarLote = useSetMaterialStatusBatch();
@@ -530,20 +533,23 @@ export function StockTab() {
                     (conEstimado(resumen.valor) ? ': van con su valor estimado' : ': valen $0 (el mes se cerró sin estimarlos)')}
                 </span>
               )}
-              <Button size="sm" variant="outline" onClick={reabrirMes} disabled={reabrir.isPending}>
+              <Button accion="filament.manage" size="sm" variant="outline" onClick={reabrirMes} disabled={reabrir.isPending}>
                 <LockOpen className="h-4 w-4" /> Reabrir mes
               </Button>
             </div>
           ) : (
             <div className="flex flex-col items-end gap-1">
               {/* El mismo conteo, de a una ficha (2026-11-30): pensado para el teléfono. */}
+              <SiPuede accion="filament.manage">
               <Link
                 to={`/filament/stock/rapido?mes=${month}`}
                 className="text-sm font-medium text-brand-yellow-ink underline-offset-2 hover:underline"
               >
                 Contar en modo rápido
               </Link>
+              </SiPuede>
               <Button
+                accion="filament.manage"
                 variant="accent"
                 onClick={cerrarMes}
                 disabled={!estado.canClose || cerrar.isPending || !listo || filas.length === 0}
@@ -551,13 +557,13 @@ export function StockTab() {
                 <Lock className="h-4 w-4" /> Guardar y cerrar {etiquetaMes(month)}
                 {sinPesar > 0 && <span className="font-normal opacity-80">· {sinPesar} sin pesar</span>}
               </Button>
-              {sinPesar > 0 && (
+              {puedeContar && sinPesar > 0 && (
                 <p className="max-w-xs text-right text-xs text-brand-yellow-ink">
                   {plural(sinPesar, 'rollo empezado sin pesar', 'rollos empezados sin pesar')}: van con su valor estimado.
                   Puedes cerrar igual; para que sea exacto, pésalos abajo.
                 </p>
               )}
-              {!estado.canClose && (
+              {puedeContar && !estado.canClose && (
                 <p className="text-xs text-muted-foreground">
                   Se puede cerrar desde el {diaLargo(estado.closableFrom)}.
                 </p>
@@ -699,7 +705,7 @@ export function StockTab() {
               </button>
             </p>
           )}
-          {fichasDeLaMarca.length > 0 && (
+          {puedeFichas && fichasDeLaMarca.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               {marcaSegura} tiene {plural(fichasDeLaMarca.length, 'ficha', 'fichas')} en circulación.
               <button
@@ -725,7 +731,7 @@ export function StockTab() {
               </button>
             </p>
           )}
-          {!cerrado && conAnterior.length > 0 && (
+          {puedeContar && !cerrado && conAnterior.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
               Debajo de cada marca ves cómo cerró {mesAnterior}.
               <button
@@ -804,7 +810,7 @@ export function StockTab() {
                     const p = valores(f);
                     const total = stockTotal(p);
                     const ficha = `${g.clave} ${f.brand ?? 'Sin marca'}`;
-                    const editable = !cerrado && !cerrar.isPending;
+                    const editable = puedeContar && !cerrado && !cerrar.isPending;
                     // Antes de contar, todo vale 0 y "cambió" sería ruido en cada tarjeta.
                     const cambio = !!f.previous && (cerrado || total > 0) && stockTotal(f.previous) !== total;
                     return (
@@ -821,7 +827,7 @@ export function StockTab() {
                       >
                         <div className="flex items-start gap-3">
                           <Muestra color={f.color} />
-                          {entraEnReposicion(f.status) && (
+                          {puedeFichas && entraEnReposicion(f.status) && (
                             <Checkbox
                               checked={seleccion.includes(f.materialId)}
                               onChange={(v) => alternarSeleccion(f.materialId, v)}
@@ -834,6 +840,14 @@ export function StockTab() {
                               {g.clave}
                             </h3>
                             <div className="flex items-center gap-2">
+                              <SiPuede
+                                accion="catalogs.manage"
+                                sino={
+                                  <span className="truncate text-sm text-muted-foreground">
+                                    {f.brand ?? 'Sin marca'}
+                                  </span>
+                                }
+                              >
                               <button
                                 type="button"
                                 onClick={() => setFichaAbierta(f)}
@@ -842,6 +856,7 @@ export function StockTab() {
                               >
                                 {f.brand ?? 'Sin marca'}
                               </button>
+                              </SiPuede>
                               {/* La insignia sale con el rótulo de SU estado: antes era un
                                   «descontinuado» fijo y el tercer estado salía sin ninguna. */}
                               {/* NOTA: «¿está en circulación normal?» se contesta con `entraEnReposicion`
@@ -928,7 +943,7 @@ export function StockTab() {
                                 (compras recibidas en {mesDelConteo}) · sugerencia, no conteo
                               </span>
                             </span>
-                            {!cerrado && (
+                            {puedeContar && !cerrado && (
                               <button
                                 type="button"
                                 onClick={() => usarRecibidos(f)}
@@ -950,7 +965,7 @@ export function StockTab() {
                                 <span className="ml-2 font-medium text-brand-yellow-ink">· cambió</span>
                               )}
                             </span>
-                            {!cerrado && (
+                            {puedeContar && !cerrado && (
                               <button
                                 type="button"
                                 onClick={() => copiarAnterior(f)}
@@ -1203,7 +1218,7 @@ function RestockCard({
           </div>
           {propuesta.length > 0 && (
             <div className="flex flex-col items-end gap-0.5">
-              <Button size="sm" variant="accent" onClick={onArmarPedido}>
+              <Button accion="purchases.manage" size="sm" variant="accent" onClick={onArmarPedido}>
                 <ShoppingCart className="h-4 w-4" /> Armar pedido con lo que falta
               </Button>
               <p className="max-w-xs text-right text-xs text-muted-foreground">

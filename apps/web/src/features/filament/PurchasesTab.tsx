@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, ShoppingCart } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import { usePuede } from '@/auth/permisos';
 import { Badge, Button, Card, CardContent, EmptyState, FilterBar, Select, Stat, TableSkeleton } from '@/components/ui';
 import { ExpenseModal } from '@/features/finance/ExpenseModal';
 import { EditarCompra } from '@/features/filament/EditarCompra';
@@ -34,6 +35,7 @@ export function PurchasesTab() {
   const range = useDateRange('ALL', 'filament-purchases');
   // La compra se registra ACÁ, que es donde está la lista. Antes había que ir a
   // Gastos y volver a decir "filamento", un dato que esta pantalla ya sabe.
+  const puedeCorregir = usePuede('expenses.manage');
   const [registrando, setRegistrando] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState<FilamentPurchase | null>(null);
   const qc = useQueryClient();
@@ -84,6 +86,7 @@ export function PurchasesTab() {
           ))}
         </Select>
         <Button
+          accion="expenses.manage"
           variant="accent"
           className="col-span-full w-full sm:ml-auto sm:w-auto"
           onClick={() => setRegistrando(true)}
@@ -179,6 +182,7 @@ export function PurchasesTab() {
                           ) : (
                             <Tooltip label="Corregir esta compra">
                               <Button
+                                accion="expenses.manage"
                                 variant="ghost"
                                 size="icon"
                                 aria-label={`Corregir la compra de ${c.materialName ?? 'filamento'} del ${fecha(c.date)}`}
@@ -205,12 +209,12 @@ export function PurchasesTab() {
                     key={c.id}
                     type="button"
                     onClick={() => setCorrigiendo(c)}
-                    disabled={c.invoice != null}
+                    disabled={c.invoice != null || !puedeCorregir}
                     className="w-full space-y-1 p-4 text-left transition-colors enabled:hover:bg-brand-blue/10"
                     aria-label={
                       c.invoice
                         ? `Compra de ${c.materialName ?? 'filamento'} del ${fecha(c.date)}: entró por una factura y se corrige en Compras`
-                        : `Corregir la compra de ${c.materialName ?? 'filamento'} del ${fecha(c.date)}`
+                        : `${puedeCorregir ? 'Corregir la compra' : 'Compra'} de ${c.materialName ?? 'filamento'} del ${fecha(c.date)}`
                     }
                   >
                     <div className="flex items-baseline justify-between gap-2">

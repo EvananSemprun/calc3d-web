@@ -101,7 +101,7 @@ export function CampaignsPage() {
               <Download className="h-4 w-4" /> Exportar CSV
             </Button>
           )}
-          <Button variant="accent" onClick={() => setModal({ campaign: null })}>
+          <Button accion="campaigns.manage" variant="accent" onClick={() => setModal({ campaign: null })}>
             <Plus className="h-4 w-4" /> Nueva campaña
           </Button>
         </div>
@@ -146,7 +146,7 @@ export function CampaignsPage() {
               icon={Megaphone}
               description="Sin campañas todavía. Crea una para medir si tu publicidad genera ventas."
               action={
-                <Button variant="accent" onClick={() => setModal({ campaign: null })}>
+                <Button accion="campaigns.manage" variant="accent" onClick={() => setModal({ campaign: null })}>
                   <Plus className="h-4 w-4" /> Nueva campaña
                 </Button>
               }
@@ -193,14 +193,16 @@ export function CampaignsPage() {
                         <td className="px-4 py-3 text-right">
                           <div className="flex justify-end gap-1">
                             <Tooltip label="Editar">
-                              <Button variant="ghost" size="icon" onClick={() => setModal({ campaign: c })}>
+                              <Button accion="campaigns.manage" variant="ghost" size="icon" aria-label={`Editar ${c.name}`} onClick={() => setModal({ campaign: c })}>
                                 <Pencil className="h-4 w-4" />
                               </Button>
                             </Tooltip>
                             <Tooltip label="Eliminar">
                               <Button
+                                accion="campaigns.manage"
                                 variant="ghost"
                                 size="icon"
+                                aria-label={`Eliminar ${c.name}`}
                                 onClick={async () => {
                                   if (
                                     await confirm({

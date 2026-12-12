@@ -83,7 +83,7 @@ export function RolloEstimadoCard() {
           y vuelve a cerrarlo.
         </p>
         <div className="flex justify-end">
-          <Button variant="accent" onClick={() => guardar.mutate()} disabled={!listo || guardar.isPending}>
+          <Button accion="settings.manage" variant="accent" onClick={() => guardar.mutate()} disabled={!listo || guardar.isPending}>
             {guardar.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
         </div>

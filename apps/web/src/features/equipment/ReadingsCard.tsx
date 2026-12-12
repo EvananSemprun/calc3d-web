@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePuede } from '@/auth/permisos';
 import { Card, CardContent, Input } from '@/components/ui';
 import { notify } from '@/components/toast';
 import { apiErrorMessage } from '@/lib/api';
@@ -64,6 +65,7 @@ export function ReadingsCard() {
 
 function Fila({ fila, month }: { fila: PrinterReadingRow; month: string }) {
   const [texto, setTexto] = useState(fila.hours?.toString() ?? '');
+  const puedeAnotar = usePuede('production.manage');
   const guardar = useSavePrinterReading();
 
   useEffect(() => {
@@ -109,6 +111,7 @@ function Fila({ fila, month }: { fila: PrinterReadingRow; month: string }) {
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
         onBlur={guardarSiCambio}
+        disabled={!puedeAnotar}
         aria-label={`Horas del contador de ${fila.name}`}
       />
       <div className="text-sm tabular-nums text-muted-foreground sm:text-right">

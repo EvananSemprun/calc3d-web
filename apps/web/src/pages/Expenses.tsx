@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Plus, Receipt, Trash2 } from 'lucide-react';
+import { usePuede } from '@/auth/permisos';
 import { api } from '@/lib/api';
 import { useMoney } from '@/features/settings/useSettings';
 import {
@@ -181,7 +182,7 @@ export function ExpensesPage() {
             </p>
           </div>
         </div>
-        <Button variant="accent" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
+        <Button accion="expenses.manage" variant="accent" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
           <Plus className="h-4 w-4" /> Registrar gasto
         </Button>
       </div>
@@ -310,7 +311,7 @@ export function ExpensesPage() {
                     Quitar filtros
                   </Button>
                 ) : (
-                  <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+                  <Button accion="expenses.manage" variant="outline" size="sm" onClick={() => setOpen(true)}>
                     <Plus className="h-4 w-4" /> Registrar gasto
                   </Button>
                 )
@@ -469,12 +470,13 @@ function SelectorDePagador({
   contrapartes: { id: string; name: string }[];
   onElegir: (id: string, valor: string) => void;
 }) {
+  const puedeCorregir = usePuede('expenses.manage');
   return (
     <Select
       className="h-8 w-[9rem] text-xs"
       value={fila.pagadorId}
       aria-label={`Quién pagó: ${fila.descripcion}`}
-      disabled={fila.deFactura}
+      disabled={fila.deFactura || !puedeCorregir}
       onChange={(ev) => onElegir(fila.id, ev.target.value)}
     >
       <option value="">Negocio</option>
@@ -498,6 +500,7 @@ function BotonBorrar({
   return (
     <Tooltip label="Eliminar gasto">
       <Button
+        accion="expenses.manage"
         variant="ghost"
         size="icon"
         aria-label={`Eliminar el gasto: ${fila.descripcion}`}

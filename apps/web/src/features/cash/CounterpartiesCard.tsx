@@ -132,7 +132,7 @@ export function CounterpartiesCard() {
   const lista = data ?? [];
 
   const botonNueva = (
-    <Button variant="accent" size="sm" onClick={abrirAlta}>
+    <Button accion="cash.manage" variant="accent" size="sm" onClick={abrirAlta}>
       <Plus className="h-4 w-4" /> Nueva contraparte
     </Button>
   );
@@ -181,6 +181,7 @@ export function CounterpartiesCard() {
                   <div className="ml-auto flex items-center gap-1">
                     {!c.isDefault && (
                       <Button
+                        accion="cash.manage"
                         variant="ghost"
                         size="sm"
                         aria-label={`Poner a ${c.name} por defecto`}
@@ -191,6 +192,7 @@ export function CounterpartiesCard() {
                       </Button>
                     )}
                     <Button
+                      accion="cash.manage"
                       variant="ghost"
                       size="icon"
                       aria-label={`Editar ${c.name}`}
@@ -199,6 +201,7 @@ export function CounterpartiesCard() {
                       <Pencil className="h-4 w-4 text-brand-yellow-ink" />
                     </Button>
                     <Button
+                      accion="cash.manage"
                       variant="ghost"
                       size="icon"
                       aria-label={`Borrar ${c.name}`}

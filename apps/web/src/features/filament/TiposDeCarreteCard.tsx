@@ -106,7 +106,7 @@ export function TiposDeCarreteCard() {
   const lista = data ?? [];
 
   const botonNuevo = (
-    <Button variant="accent" size="sm" onClick={abrirAlta}>
+    <Button accion="catalogs.manage" variant="accent" size="sm" onClick={abrirAlta}>
       <Plus className="h-4 w-4" /> Nuevo tipo de carrete
     </Button>
   );
@@ -163,6 +163,7 @@ export function TiposDeCarreteCard() {
                 <span className="text-sm text-muted-foreground">{t.gramos} g</span>
                 <div className="ml-auto flex items-center gap-1">
                   <Button
+                    accion="catalogs.manage"
                     variant="ghost"
                     size="icon"
                     aria-label={`Editar ${t.nombre}`}
@@ -171,6 +172,7 @@ export function TiposDeCarreteCard() {
                     <Pencil className="h-4 w-4 text-brand-yellow-ink" />
                   </Button>
                   <Button
+                    accion="catalogs.manage"
                     variant="ghost"
                     size="icon"
                     aria-label={`Borrar ${t.nombre}`}

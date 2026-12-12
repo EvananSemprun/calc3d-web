@@ -60,7 +60,7 @@ export function GoalsPage() {
             </p>
           </div>
         </div>
-        <Button className="w-full sm:w-auto" onClick={() => setEditando('nuevo')}>
+        <Button accion="goals.manage" className="w-full sm:w-auto" onClick={() => setEditando('nuevo')}>
           <Plus className="h-4 w-4" /> Meta del mes
         </Button>
       </div>
@@ -91,7 +91,7 @@ export function GoalsPage() {
           icon={Target}
           title="Sin metas cargadas"
           description="Pon cuánto quieres vender, cuántos encargos y cuántos clientes nuevos. El cumplimiento sale solo de lo que ya está registrado."
-          action={<Button onClick={() => setEditando('nuevo')}>Cargar la primera</Button>}
+          action={<Button accion="goals.manage" onClick={() => setEditando('nuevo')}>Cargar la primera</Button>}
         />
       ) : (
         <div className="space-y-4">
@@ -104,7 +104,7 @@ export function GoalsPage() {
                     {nombreDeMes(m.month)}
                   </h3>
                   <div className="flex items-center gap-1">
-                    <Button size="sm" variant="ghost" onClick={() => setEditando(m)}>
+                    <Button accion="goals.manage" size="sm" variant="ghost" onClick={() => setEditando(m)}>
                       Editar
                     </Button>
                     <BorrarMeta meta={m} />
@@ -181,7 +181,7 @@ function ResumenDelMes({
         />
       </div>
       {!meta && (
-        <Button size="sm" variant="ghost" onClick={onCargar}>
+        <Button accion="goals.manage" size="sm" variant="ghost" onClick={onCargar}>
           <Plus className="h-4 w-4" /> Cargar la meta de este mes
         </Button>
       )}
@@ -251,6 +251,7 @@ function BorrarMeta({ meta }: { meta: GoalMonth }) {
   const confirm = useConfirm();
   return (
     <Button
+      accion="goals.manage"
       size="sm"
       variant="ghost"
       aria-label={`Borrar la meta de ${nombreDeMes(meta.month)}`}

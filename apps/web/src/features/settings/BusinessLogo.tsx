@@ -100,12 +100,12 @@ export function BusinessLogo() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => inputRef.current?.click()}>
+          <Button accion="settings.manage" variant="outline" disabled={busy} onClick={() => inputRef.current?.click()}>
             <ImageUp className="h-4 w-4" />
             {upload.isPending ? 'Subiendo…' : hasLogo ? 'Cambiar logo' : 'Subir logo'}
           </Button>
           {hasLogo && (
-            <Button variant="outline" disabled={busy} onClick={() => remove.mutate()}>
+            <Button accion="settings.manage" variant="outline" disabled={busy} onClick={() => remove.mutate()}>
               <Trash2 className="h-4 w-4" /> Quitar
             </Button>
           )}

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Disc3 } from 'lucide-react';
+import { SiPuede } from '@/auth/permisos';
+import { EmptyState } from '@/components/ui';
 import { AnalysisTab } from '@/features/filament/AnalysisTab';
 import { ConteoRapido } from '@/features/filament/ConteoRapido';
 import { PurchasesTab } from '@/features/filament/PurchasesTab';
@@ -47,7 +49,17 @@ function FilamentShell({
 export function FilamentConteoRapidoPage() {
   return (
     <FilamentShell title="Contar una por una" description="Una ficha a la vez: toca lo que ves en el estante.">
-      <ConteoRapido />
+      <SiPuede
+        accion="filament.manage"
+        sino={
+          <EmptyState
+            title="El conteo lo hace el Dueño"
+            description="Puedes ver lo que hay en Stock del mes."
+          />
+        }
+      >
+        <ConteoRapido />
+      </SiPuede>
     </FilamentShell>
   );
 }

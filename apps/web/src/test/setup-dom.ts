@@ -22,21 +22,19 @@ afterEach(cleanup);
 afterEach(() => {
   sesionDePrueba.rol = 'OWNER';
 });
-vi.mock('@/auth/AuthContext', () => ({
-  useAuth: () => ({
-    user: {
-      id: 'u1',
-      email: 'prueba@ejemplo.com',
-      name: 'Prueba',
-      organizationId: 'o1',
-      role: sesionDePrueba.rol,
+vi.mock('@/auth/AuthContext', () => {
+  const acciones = { loading: false, login: vi.fn(), refresh: vi.fn(), logout: vi.fn() };
+  const base = { id: 'u1', email: 'prueba@ejemplo.com', name: 'Prueba', organizationId: 'o1' };
+  // El MISMO objeto mientras no cambie el rol, como el estado de React: «Mi cuenta»
+  // tiene un efecto sobre `user` y uno nuevo por render la dejaba en un bucle.
+  let user = { ...base, role: sesionDePrueba.rol };
+  return {
+    useAuth: () => {
+      if (user.role !== sesionDePrueba.rol) user = { ...base, role: sesionDePrueba.rol };
+      return { ...acciones, user };
     },
-    loading: false,
-    login: vi.fn(),
-    refresh: vi.fn(),
-    logout: vi.fn(),
-  }),
-}));
+  };
+});
 
 /**
  * CUÁNTO ESPERA UN `findBy*` / `waitFor` ANTES DE DARSE POR VENCIDO.

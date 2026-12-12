@@ -93,7 +93,7 @@ export function CampaignDetailPage() {
           <Badge variant={h.variant} className="text-sm">
             {h.label}
           </Badge>
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+          <Button accion="campaigns.manage" variant="outline" size="sm" onClick={() => setEditing(true)}>
             <Pencil className="h-4 w-4" /> Editar
           </Button>
           <Button

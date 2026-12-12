@@ -19,6 +19,7 @@ import {
   type TipoDeDescuento,
 } from '@calc3d/shared';
 import { AlertTriangle, FileText, PackageCheck, Plus, Trash2, Undo2 } from 'lucide-react';
+import { SiPuede } from '@/auth/permisos';
 import { Combobox } from '@/components/Combobox';
 import { LineaDeMoneda } from '@/components/LineaDeMoneda';
 import {
@@ -222,7 +223,7 @@ export function PurchasesPage() {
             </p>
           </div>
         </div>
-        <Button variant="accent" className="w-full sm:w-auto" onClick={() => setCreando({})}>
+        <Button accion="purchases.manage" variant="accent" className="w-full sm:w-auto" onClick={() => setCreando({})}>
           <Plus className="h-4 w-4" /> Nueva factura
         </Button>
       </div>
@@ -601,7 +602,7 @@ function FacturaCard({
                     {l.porRecibir > 0 ? `faltan ${l.porRecibir}` : 'completa'}
                   </span>
                   {!anulada && l.porRecibir > 0 && (
-                    <Button variant="outline" size="sm" onClick={() => setRecibiendo(l)}>
+                    <Button accion="purchases.manage" variant="outline" size="sm" onClick={() => setRecibiendo(l)}>
                       <PackageCheck className="h-4 w-4" /> Recibir
                     </Button>
                   )}
@@ -610,6 +611,7 @@ function FacturaCard({
                       desde Gastos y la factura no se puede editar ni anular. */}
                   {!anulada && l.received > 0 && (
                     <Button
+                      accion="purchases.manage"
                       variant="ghost"
                       size="sm"
                       disabled={deshacer.isPending}
@@ -628,15 +630,15 @@ function FacturaCard({
           {!anulada && (
             <div className="flex flex-wrap justify-end gap-2">
               {sinHistorial ? (
-                <Button variant="ghost" size="sm" onClick={pedirBorrar}>
+                <Button accion="purchases.manage" variant="ghost" size="sm" onClick={pedirBorrar}>
                   <Trash2 className="h-4 w-4" /> Borrar
                 </Button>
               ) : (
-                <Button variant="ghost" size="sm" onClick={pedirAnular}>
+                <Button accion="purchases.manage" variant="ghost" size="sm" onClick={pedirAnular}>
                   Anular
                 </Button>
               )}
-              <Button variant="accent" size="sm" onClick={() => setAbonando(true)}>
+              <Button accion="purchases.manage" variant="accent" size="sm" onClick={() => setAbonando(true)}>
                 Abonar
               </Button>
             </div>
@@ -719,13 +721,13 @@ function Abonos({ factura: f }: { factura: PurchaseInvoice }) {
           {p.voidedAt ? (
             <Badge variant="outline">Anulado</Badge>
           ) : (
-            <button
+            <SiPuede accion="purchases.manage"><button
               type="button"
               className="text-destructive underline-offset-2 hover:underline"
               onClick={() => pedirAnular(p.id, p.amount, p.createdAt)}
             >
               anular
-            </button>
+            </button></SiPuede>
           )}
         </li>
       ))}
@@ -1729,6 +1731,7 @@ function LineaDeEnvio({ factura: f, onEditar }: { factura: PurchaseInvoice; onEd
         </span>
       )}
       <Button
+        accion="purchases.manage"
         variant="ghost"
         size="sm"
         disabled={recibido}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, HandCoins, Plus, Trash2, Undo2 } from 'lucide-react';
 import { monthlyLoanPayments, type PaymentFrequency } from '@calc3d/shared';
+import { SiPuede } from '@/auth/permisos';
 import { Badge, Button, Card, CardContent, EmptyState, Field, FieldGrid, Input, NumberInput, PageSkeleton, ProgressBar, Select, Stat } from '@/components/ui';
 import { Dialog, useConfirm } from '@/components/overlays';
 import {
@@ -92,7 +93,7 @@ export function LoansPage() {
             </p>
           </div>
         </div>
-        <Button className="w-full sm:w-auto" onClick={() => setNuevo(true)}>
+        <Button accion="loans.manage" className="w-full sm:w-auto" onClick={() => setNuevo(true)}>
           <Plus className="h-4 w-4" /> Nuevo préstamo
         </Button>
       </div>
@@ -112,7 +113,7 @@ export function LoansPage() {
             icon={HandCoins}
             title="Sin deudas registradas"
             description="Si compraste un equipo con plata prestada, cárgalo acá: la cuota entra en el punto de equilibrio del Dashboard."
-            action={<Button onClick={() => setNuevo(true)}>Nuevo préstamo</Button>}
+            action={<Button accion="loans.manage" onClick={() => setNuevo(true)}>Nuevo préstamo</Button>}
           />
         ) : (
           <>
@@ -529,6 +530,7 @@ function LoanCard({ loan }: { loan: Loan }) {
               <>
                 <Badge variant="success">Cerrado</Badge>
                 <Button
+                  accion="loans.manage"
                   size="sm"
                   variant="outline"
                   onClick={() => void cambiarCierre(null)}
@@ -543,7 +545,7 @@ function LoanCard({ loan }: { loan: Loan }) {
                   {pagado ? 'Pagado' : 'Activo'}
                 </Badge>
                 {!pagado && (
-                  <Button size="sm" onClick={() => setPagando(true)}>
+                  <Button accion="loans.manage" size="sm" onClick={() => setPagando(true)}>
                     Registrar pago
                   </Button>
                 )}
@@ -551,6 +553,7 @@ function LoanCard({ loan }: { loan: Loan }) {
                     en el `title`: esconderlo dejaría al dueño adivinando por qué
                     no puede cerrar un préstamo que ya no piensa pagar. */}
                 <Button
+                  accion="loans.manage"
                   size="sm"
                   variant="outline"
                   disabled={debe}
@@ -566,6 +569,7 @@ function LoanCard({ loan }: { loan: Loan }) {
               </>
             )}
             <Button
+              accion="loans.manage"
               size="sm"
               variant="ghost"
               aria-label={`Borrar ${loan.name}`}
@@ -726,7 +730,7 @@ function Pagos({ loan }: { loan: Loan }) {
             )}
             {f.motivo && <p className="mt-1 text-xs text-muted-foreground">{f.motivo}</p>}
             {!f.anulado && (
-              <Button size="sm" variant="ghost" className="mt-1" onClick={f.onAnular}>
+              <Button accion="loans.manage" size="sm" variant="ghost" className="mt-1" onClick={f.onAnular}>
                 <Undo2 className="h-4 w-4" /> Anular
               </Button>
             )}
@@ -768,14 +772,14 @@ function Pagos({ loan }: { loan: Loan }) {
               </td>
               <td className="py-2 text-right align-top">
                 {!f.anulado && (
-                  <button
+                  <SiPuede accion="loans.manage"><button
                     type="button"
                     aria-label="Anular pago"
                     className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={f.onAnular}
                   >
                     <Undo2 className="h-4 w-4" />
-                  </button>
+                  </button></SiPuede>
                 )}
               </td>
             </tr>

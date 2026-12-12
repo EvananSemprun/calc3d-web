@@ -190,7 +190,7 @@ function AccountsCard() {
     });
 
   const botonNueva = (
-    <Button variant="accent" size="sm" onClick={abrirAlta}>
+    <Button accion="cash.manage" variant="accent" size="sm" onClick={abrirAlta}>
       <Plus className="h-4 w-4" /> Nueva cuenta
     </Button>
   );
@@ -243,6 +243,7 @@ function AccountsCard() {
                   <div className="ml-auto flex items-center gap-1">
                     {!a.isDefault && (
                       <Button
+                        accion="cash.manage"
                         variant="ghost"
                         size="sm"
                         aria-label={`Usar ${a.name} como principal`}
@@ -253,6 +254,7 @@ function AccountsCard() {
                       </Button>
                     )}
                     <Button
+                      accion="cash.manage"
                       variant="ghost"
                       size="icon"
                       aria-label={`Editar ${a.name}`}
@@ -261,6 +263,7 @@ function AccountsCard() {
                       <Pencil className="h-4 w-4 text-brand-yellow-ink" />
                     </Button>
                     <Button
+                      accion="cash.manage"
                       variant="ghost"
                       size="icon"
                       aria-label={`Borrar ${a.name}`}
@@ -539,7 +542,7 @@ function ReconciliationRulesCard() {
         </FieldGrid>
 
         <div className="flex items-center gap-3">
-          <Button onClick={() => guardar.mutate()} disabled={guardar.isPending}>
+          <Button accion="settings.manage" onClick={() => guardar.mutate()} disabled={guardar.isPending}>
             {guardar.isPending ? 'Guardando…' : 'Guardar reglas'}
           </Button>
         </div>

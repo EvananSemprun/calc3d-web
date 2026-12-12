@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Archive } from 'lucide-react';
+import { usePuede } from '@/auth/permisos';
 import { Button, Card, CardContent, Checkbox } from '@/components/ui';
 import { notify } from '@/components/toast';
 import { apiErrorMessage } from '@/lib/api';
@@ -17,13 +18,14 @@ import { useFilamentSummary, useSetMaterialStatusBatch } from '@/features/filame
  */
 export function SugerirDescontinuar({ month }: { month: string }) {
   const { data: resumen } = useFilamentSummary(month);
+  const puede = usePuede('catalogs.manage');
   const lote = useSetMaterialStatusBatch();
   const sinUso = resumen?.sinUso ?? [];
   const [desmarcadas, setDesmarcadas] = useState<Set<string>>(new Set());
   // Cambiar de mes es otra sugerencia: lo desmarcado del mes anterior no aplica.
   useEffect(() => setDesmarcadas(new Set()), [month]);
 
-  if (sinUso.length === 0) return null;
+  if (sinUso.length === 0 || !puede) return null;
   const elegidas = sinUso.filter((f) => !desmarcadas.has(f.materialId));
 
   const alternar = (id: string, marcada: boolean) => {

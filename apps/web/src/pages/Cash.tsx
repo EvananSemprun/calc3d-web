@@ -16,6 +16,7 @@ import {
   type ObligationCategory,
   type OwnerFinancingKey,
 } from '@calc3d/shared';
+import { SiPuede } from '@/auth/permisos';
 import { Badge, Button, Card, CardContent, EmptyState, Field, Input, NumberInput, PageSkeleton, Select, Stat, TableSkeleton } from '@/components/ui';
 import { Dialog, useConfirm } from '@/components/overlays';
 import {
@@ -92,10 +93,10 @@ export function CashPage() {
           </div>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
-          <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => setMoviendo(true)}>
+          <Button accion="cash.manage" variant="outline" className="flex-1 sm:flex-none" onClick={() => setMoviendo(true)}>
             <Plus className="h-4 w-4" /> Movimiento
           </Button>
-          <Button className="flex-1 sm:flex-none" onClick={() => setConciliando(true)}>
+          <Button accion="cash.manage" className="flex-1 sm:flex-none" onClick={() => setConciliando(true)}>
             <Plus className="h-4 w-4" /> Conciliación de caja
           </Button>
         </div>
@@ -612,7 +613,7 @@ function Anotaciones({ fila }: { fila: FilaConciliacion }) {
 function BotonAnular({ fila }: { fila: FilaConciliacion }) {
   if (!fila.onAnular) return null;
   return (
-    <button
+    <SiPuede accion="cash.manage"><button
       type="button"
       aria-label={`Anular la conciliación del ${fila.fechaTxt}`}
       className="inline-flex items-center gap-1.5 rounded-md p-1 text-xs text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -620,7 +621,7 @@ function BotonAnular({ fila }: { fila: FilaConciliacion }) {
     >
       <Undo2 aria-hidden className="h-4 w-4" />
       <span className="sm:sr-only">Anular</span>
-    </button>
+    </button></SiPuede>
   );
 }
 
@@ -688,7 +689,7 @@ function ConciliacionesCard({ data, onNuevo }: { data: CashSummary; onNuevo: () 
           <EmptyState
             title="Todavía no conciliaste"
             description="Una vez por semana, antes de abrir. Si se te pasa, hazlo al otro día: lo grave es dejar pasar dos semanas."
-            action={<Button onClick={onNuevo}>Primera conciliación</Button>}
+            action={<Button accion="cash.manage" onClick={onNuevo}>Primera conciliación</Button>}
           />
         ) : (
           <>
@@ -836,7 +837,7 @@ function MovimientosCard({ data, onNuevo }: { data: CashSummary; onNuevo: () => 
           <EmptyState
             title="Sin movimientos"
             description="Cuando saques plata del negocio para ti, anótala: es lo que más descuadra la caja."
-            action={<Button onClick={onNuevo}>Anotar movimiento</Button>}
+            action={<Button accion="cash.manage" onClick={onNuevo}>Anotar movimiento</Button>}
           />
         ) : (
           <ul className="divide-y divide-border/50">
@@ -874,7 +875,7 @@ function MovimientosCard({ data, onNuevo }: { data: CashSummary; onNuevo: () => 
                     {sale ? '−' : '+'}
                     {money(m.amount)}
                   </span>
-                  <button
+                  <SiPuede accion="cash.manage"><button
                     type="button"
                     aria-label={`Borrar ${m.concept}`}
                     className="rounded-md p-1 text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -890,7 +891,7 @@ function MovimientosCard({ data, onNuevo }: { data: CashSummary; onNuevo: () => 
                     }}
                   >
                     <Trash2 className="h-4 w-4" />
-                  </button>
+                  </button></SiPuede>
                 </li>
               );
             })}

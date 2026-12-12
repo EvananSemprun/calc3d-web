@@ -19,6 +19,7 @@ import {
   Wallet,
   SlidersHorizontal,
 } from 'lucide-react';
+import { BloqueEditable, useEsDueno } from '@/auth/permisos';
 import { api, apiErrorMessage } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useSettings } from '@/features/settings/useSettings';
@@ -67,6 +68,7 @@ export function SettingsPage() {
     { key: 'datos', label: 'Datos', icon: Database, Comp: DataSettings },
   ] as const;
   type SectionKey = (typeof sections)[number]['key'];
+  const esDueno = useEsDueno();
   // `?seccion=moneda` abre directo esa sección (lo usan los "Primeros pasos" del Dashboard).
   const [params] = useSearchParams();
   const pedida = sections.find((s) => s.key === params.get('seccion'))?.key;
@@ -110,7 +112,19 @@ export function SettingsPage() {
         </nav>
 
         <div className="min-w-0">
-          <Active />
+          {/* Cuenta es de cada quien, y Datos es solo descargar (sembrar ya va con su permiso). */}
+          {esDueno || active === 'cuenta' || active === 'datos' ? (
+            <Active />
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Esta configuración la cambia el Dueño. Aquí la puedes consultar.
+              </p>
+              <BloqueEditable editable={false}>
+                <Active />
+              </BloqueEditable>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -278,7 +292,7 @@ function GeneralSettings() {
           </Field>
         </FieldGrid>
         <div className="flex items-center gap-3">
-          <Button onClick={() => save.mutate()} disabled={save.isPending}>
+          <Button accion="settings.manage" onClick={() => save.mutate()} disabled={save.isPending}>
             {save.isPending ? 'Guardando…' : 'Guardar configuración'}
           </Button>
         </div>
@@ -462,11 +476,12 @@ function CurrencySettings() {
                     {isDefault ? (
                       <Badge variant="success">por defecto</Badge>
                     ) : (
-                      <Button variant="ghost" size="sm" onClick={() => saveDefault.mutate(r.label)}>
+                      <Button accion="settings.manage" variant="ghost" size="sm" onClick={() => saveDefault.mutate(r.label)}>
                         Usar por defecto
                       </Button>
                     )}
                     <Button
+                      accion="rates.manage"
                       variant="ghost"
                       size="icon"
                       title="Editar tasa a mano"
@@ -475,6 +490,7 @@ function CurrencySettings() {
                       <Pencil className="h-4 w-4 text-brand-yellow-ink" />
                     </Button>
                     <Button
+                      accion="rates.manage"
                       variant="ghost"
                       size="icon"
                       onClick={async () => {
@@ -543,7 +559,7 @@ function CurrencySettings() {
               <NumberInput step="0.01" value={form.rate} onChange={(rate) => setForm((f) => ({ ...f, rate }))} />
             </Field>
             <div className="flex gap-2">
-              <Button variant="accent" onClick={addRate} disabled={setRate.isPending}>
+              <Button accion="rates.manage" variant="accent" onClick={addRate} disabled={setRate.isPending}>
                 {editing ? (
                   <>
                     <Check className="h-4 w-4" /> Actualizar
@@ -565,6 +581,7 @@ function CurrencySettings() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Button
+            accion="rates.manage"
             variant="outline"
             disabled={refresh.isPending}
             onClick={() =>
@@ -581,7 +598,7 @@ function CurrencySettings() {
             {refresh.isPending ? 'Consultando…' : 'Traer tasas del BCV'}
           </Button>
           {settings?.defaultRateLabel && (
-            <Button variant="ghost" size="sm" onClick={() => saveDefault.mutate(null)}>
+            <Button accion="settings.manage" variant="ghost" size="sm" onClick={() => saveDefault.mutate(null)}>
               Quitar moneda por defecto (solo USD)
             </Button>
           )}
@@ -667,7 +684,7 @@ function BusinessSettings() {
             <Input value={form.businessSigner} onChange={(e) => set('businessSigner', e.target.value)} />
           </Field>
         </FieldGrid>
-        <Button onClick={() => save.mutate()} disabled={save.isPending}>
+        <Button accion="settings.manage" onClick={() => save.mutate()} disabled={save.isPending}>
           {save.isPending ? 'Guardando…' : 'Guardar datos'}
         </Button>
       </CardContent>
@@ -796,7 +813,7 @@ function DataSettings() {
             comunes con precios de referencia para cotizar en minutos. No duplica lo que ya tengas;
             ajusta los precios a los tuyos después.
           </p>
-          <Button variant="outline" onClick={() => seed.mutate()} disabled={seed.isPending}>
+          <Button accion="catalogs.manage" variant="outline" onClick={() => seed.mutate()} disabled={seed.isPending}>
             <Sprout className="h-4 w-4" /> {seed.isPending ? 'Sembrando…' : 'Sembrar catálogo de ejemplo'}
           </Button>
         </CardContent>
@@ -851,7 +868,7 @@ function ProductSettings() {
           hoy cuesta $10, sigue en verde; si el costo sube a $10.50, entra en alerta.
         </p>
         <div className="flex justify-end">
-          <Button variant="accent" onClick={() => save.mutate()} disabled={save.isPending}>
+          <Button accion="settings.manage" variant="accent" onClick={() => save.mutate()} disabled={save.isPending}>
             {save.isPending ? 'Guardando…' : 'Guardar'}
           </Button>
         </div>
@@ -937,12 +954,13 @@ function FixedCostsSettings() {
                   />
                 </Field>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))}>
+              <Button accion="settings.manage" variant="ghost" size="icon" onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))}>
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
             </div>
           ))}
           <Button
+            accion="settings.manage"
             variant="outline"
             size="sm"
             onClick={() => setRows((rs) => [...rs, { concept: '', monthlyAmount: 0 }])}
@@ -985,7 +1003,7 @@ function FixedCostsSettings() {
           </div>
         </Field>
 
-        <Button onClick={() => save.mutate()} disabled={save.isPending}>
+        <Button accion="settings.manage" onClick={() => save.mutate()} disabled={save.isPending}>
           {save.isPending ? 'Guardando…' : 'Guardar costos fijos'}
         </Button>
       </CardContent>
