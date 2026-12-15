@@ -1,4 +1,6 @@
 import type { ResultadoDeOperacion } from '@calc3d/shared';
+import { enEspanol } from '@/lib/lista';
+import { labelMes } from '@/lib/today';
 
 /**
  * LA BRECHA ENTRE EL KPI «GASTOS» Y EL «RESULTADO DE LA OPERACIÓN».
@@ -23,11 +25,13 @@ import type { ResultadoDeOperacion } from '@calc3d/shared';
  * - **0**: no hay brecha y no se dice nada. El silencio es el caso normal.
  *
  * ⚠️ **Y en un rango PARCIAL el texto no puede afirmar «sigue en el estante».**
- * Si hay meses sin contar, X son **todas** las compras de ese tramo porque no hay
- * consumo deducible, no porque el material esté sin usar: pudo haberse impreso
- * entero. La nota de `mesesSinContar` (en `NotasDelResultado`) dice la verdad dos
- * renglones abajo, así que acá el texto honesto es «que todavía no se puede
- * descontar».
+ * Lo comprado en un mes sin contar entra entero porque no hay consumo deducible,
+ * no porque el material esté sin usar. Por eso X se parte en dos (2026-12-14):
+ * `compradoSinContar`, y el resto: lo comprado hasta el último mes contado menos su
+ * consumo. ⚠️ Ese resto NO es lo que vale el estante a ese cierre, que suma además
+ * el ajuste por medición (en producción, $272.91 contra $349.08): por eso el texto
+ * no dice «quedaron en el estante». Dicho todo junto, el pie afirmaba «no hay conteo cerrado» de
+ * $486.91 cuando solo $214.00 eran de diciembre.
  *
  * ⚠️ **Lo que este texto NO cubre, sabido:** con un mes de consumo negativo
  * (conteo mal tipeado) X puede ser mayor que lo comprado en el rango, así que el
@@ -48,11 +52,39 @@ export function textoDeLaBrecha(resultado: ResultadoDeOperacion, money: (n: numb
 
   // Un tramo sin contar no permite afirmar que el material esté sin usar.
   if (resultado.mesesSinContar.length > 0) {
-    return (
-      `«Gastos» incluye ${money(estante)} de filamento que todavía no se puede descontar: ` +
-      'de ese tramo no hay conteo cerrado, así que su consumo no se conoce'
-    );
+    return `«Gastos» incluye ${money(estante)} de filamento que acá no se resta: ${partesDelEstante(resultado, money)}`;
   }
 
   return `«Gastos» incluye ${money(estante)} de filamento que sigue en el estante: acá no se resta hasta que se consuma`;
+}
+
+/** `$214.00 comprados en diciembre (todavía sin conteo) + $272.91 comprados hasta…` */
+function partesDelEstante(resultado: ResultadoDeOperacion, money: (n: number) => string): string {
+  const { filamentoEnEstante, compradoSinContar, mesesSinContar, mesesCompletos, ultimoCierre } = resultado;
+  const ultimoContado = mesesCompletos.at(-1);
+  // El año solo estorba cuando todos los meses que se nombran son del mismo.
+  const nombrados = ultimoContado ? [...mesesSinContar, ultimoContado] : mesesSinContar;
+  const unSoloAnio = new Set(nombrados.map((m) => m.slice(0, 4))).size === 1;
+  const mes = (m: string) => (unSoloAnio ? labelMes(m).replace(/ de \d{4}$/, '') : labelMes(m));
+
+  const sinContar =
+    `${money(compradoSinContar)} comprados en ${enEspanol(mesesSinContar.map(mes))} ` +
+    `(${porQueNoCuenta(mesesSinContar, ultimoCierre)})`;
+
+  // Se resta en centavos: 486.91 − 214 en coma flotante no da 272.91 exacto.
+  const resto = (Math.round(filamentoEnEstante * 100) - Math.round(compradoSinContar * 100)) / 100;
+  if (resto === 0 || !ultimoContado) return sinContar;
+  if (resto < 0) {
+    return `${sinContar} − ${money(-resto)} de compras anteriores que se consumieron hasta el cierre de ${mes(ultimoContado)}`;
+  }
+  const sinConsumir = `${money(resto)} comprados hasta ${mes(ultimoContado)} que no se han consumido`;
+  return compradoSinContar === 0 ? sinConsumir : `${sinContar} + ${sinConsumir}`;
+}
+
+/** Un mes puede estar fuera por no tener conteo, o por entrar a medias en el rango. */
+function porQueNoCuenta(meses: string[], ultimoCierre: string | null): string {
+  const abiertos = meses.filter((m) => ultimoCierre === null || m > ultimoCierre);
+  if (abiertos.length === meses.length) return 'todavía sin conteo';
+  if (abiertos.length === 0) return 'el conteo es del mes entero';
+  return 'sin un conteo que cubra justo ese tramo';
 }

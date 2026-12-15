@@ -20,6 +20,8 @@ const base: ResultadoDeOperacion = {
   mesesCompletos: ['2026-09', '2026-10'],
   tramosSueltos: false,
   mesesSinContar: [],
+  compradoSinContar: 0,
+  ultimoCierre: '2026-10',
   mesesConConsumoNegativo: [],
   ajustePorMedicion: 0,
 };
@@ -46,15 +48,93 @@ describe('textoDeLaBrecha', () => {
   });
 
   /**
-   * Con un tramo sin contar, X son TODAS las compras de ese tramo porque no hay
-   * consumo deducible — no porque el material esté sin usar: pudo haberse
-   * impreso entero. Afirmar «sigue en el estante» ahí es afirmar de más.
+   * ⚠️ DOS COSAS DISTINTAS EN UN SOLO NÚMERO (2026-12-14). El pie decía «$486.91…
+   * de ese tramo no hay conteo cerrado», y solo $214.00 eran de diciembre: los
+   * otros $272.91 ya estaban contados y seguían en el estante.
    */
-  it('rango PARCIAL: dice «todavía no se puede descontar», no «sigue en el estante»', () => {
-    const t = textoDeLaBrecha({ ...base, filamentoEnEstante: 20, mesesSinContar: ['2026-10'] }, money);
-    expect(t).toContain('$20.00 de filamento que todavía no se puede descontar');
-    expect(t).toContain('no hay conteo cerrado');
-    expect(t).not.toContain('sigue en el estante');
+  it('separa lo comprado sin conteo de lo que quedó al último cierre', () => {
+    const t = textoDeLaBrecha(
+      {
+        ...base,
+        filamentoEnEstante: 486.91,
+        compradoSinContar: 214,
+        mesesSinContar: ['2026-12'],
+        mesesCompletos: ['2026-08', '2026-09', '2026-10', '2026-11'],
+        ultimoCierre: '2026-11',
+      },
+      money,
+    );
+    expect(t).toBe(
+      '«Gastos» incluye $486.91 de filamento que acá no se resta: $214.00 comprados en diciembre ' +
+        '(todavía sin conteo) + $272.91 comprados hasta noviembre que no se han consumido',
+    );
+  });
+
+  it('con meses de dos años distintos, dice el año', () => {
+    const t = textoDeLaBrecha(
+      {
+        ...base,
+        filamentoEnEstante: 50,
+        compradoSinContar: 20,
+        mesesSinContar: ['2027-01'],
+        mesesCompletos: ['2026-12'],
+        ultimoCierre: '2026-12',
+      },
+      money,
+    );
+    expect(t).toContain('$20.00 comprados en enero de 2027 (todavía sin conteo)');
+    expect(t).toContain('$30.00 comprados hasta diciembre de 2026 que no se han consumido');
+  });
+
+  it('solo el mes abierto: no inventa una segunda parte', () => {
+    const t = textoDeLaBrecha(
+      {
+        ...base,
+        filamentoEnEstante: 214,
+        compradoSinContar: 214,
+        mesesSinContar: ['2026-12'],
+        mesesCompletos: [],
+        ultimoCierre: '2026-11',
+      },
+      money,
+    );
+    expect(t).toBe(
+      '«Gastos» incluye $214.00 de filamento que acá no se resta: $214.00 comprados en diciembre (todavía sin conteo)',
+    );
+  });
+
+  /** El mes contado consumió MÁS de lo que se compró en el tramo: esa parte resta. */
+  it('si lo contado consumió más de lo comprado, la segunda parte va restando', () => {
+    const t = textoDeLaBrecha(
+      {
+        ...base,
+        filamentoEnEstante: 164,
+        compradoSinContar: 214,
+        mesesSinContar: ['2026-12'],
+        mesesCompletos: ['2026-11'],
+        ultimoCierre: '2026-11',
+      },
+      money,
+    );
+    expect(t).toContain('$214.00 comprados en diciembre (todavía sin conteo) − $50.00');
+    expect(t).not.toContain('no se han consumido');
+  });
+
+  /** Una semana de un mes YA cerrado: tiene conteo, lo que falta es el resto del mes. */
+  it('un mes ya contado pero incompleto en el rango no dice «todavía sin conteo»', () => {
+    const t = textoDeLaBrecha(
+      {
+        ...base,
+        filamentoEnEstante: 20,
+        compradoSinContar: 20,
+        mesesSinContar: ['2026-11'],
+        mesesCompletos: [],
+        ultimoCierre: '2026-11',
+      },
+      money,
+    );
+    expect(t).toContain('$20.00 comprados en noviembre (el conteo es del mes entero)');
+    expect(t).not.toContain('todavía sin conteo');
   });
 
   it('un tramo sin contar con estante NEGATIVO sigue diciendo la dirección, que es lo que importa', () => {

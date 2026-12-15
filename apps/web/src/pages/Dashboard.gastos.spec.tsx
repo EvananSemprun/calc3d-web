@@ -57,7 +57,7 @@ const OCTUBRE: ExpenseRow[] = [
   gasto('g-caja', 142),
   gasto('g-refill', 25, { counterparty: EVANAN }),
   gasto('g-pink', 25, { counterparty: EVANAN }),
-  gasto('g-cyan', 25, { invoice: { id: 'f1', saldo: 10, total: 25, lineas: 1, abonado: { total: 15, bolsillo: 0, saldoAFavor: 0, prestamista: 0 }, bolsillos: [] } }),
+  gasto('g-cyan', 25, { invoice: { id: 'f1', saldo: 10, total: 25, valorRecibido: 25, deuda: 10, lineas: 1, abonado: { total: 15, bolsillo: 0, saldoAFavor: 0, prestamista: 0 }, bolsillos: [] } }),
 ];
 
 function montar(gastos: ExpenseRow[]) {
@@ -167,7 +167,7 @@ describe('Pie del KPI de Gastos', () => {
    * por fila, el pie diría $160 sin pagar de un total de $100.
    */
   it('una factura de varias líneas no cuenta su saldo una vez por línea', async () => {
-    const f = { id: 'f9', saldo: 40, total: 100, lineas: 4, abonado: { total: 60, bolsillo: 0, saldoAFavor: 0, prestamista: 0 }, bolsillos: [] };
+    const f = { id: 'f9', saldo: 40, total: 100, valorRecibido: 100, deuda: 40, lineas: 4, abonado: { total: 60, bolsillo: 0, saldoAFavor: 0, prestamista: 0 }, bolsillos: [] };
     const vista = montar([
       gasto('l1', 25, { invoice: f }),
       gasto('l2', 25, { invoice: f }),
@@ -177,6 +177,29 @@ describe('Pie del KPI de Gastos', () => {
     await vista.cargar(/de la caja/);
 
     expect(screen.getByText('$60.00 de la caja · $40.00 sin pagar')).toBeTruthy();
+  });
+});
+
+/**
+ * Diciembre de 2026: la factura 7 de StratoFill tiene $150 en mercadería que
+ * todavía no llegó. Repartiendo su saldo, el pie decía $82.86 sin pagar; lo
+ * recibido y no pagado —lo que dicen Deuda y Caja— son $70.
+ */
+describe('Pie del KPI de Gastos · lo que no llegó no se debe', () => {
+  it('«sin pagar» son $70.00, no $82.86', async () => {
+    const sinOrigen = { bolsillo: 0, saldoAFavor: 0, prestamista: 0 };
+    const vista = montar([
+      gasto('g-caja', 100),
+      gasto('f7', 25, {
+        invoice: { id: 'f7', saldo: 160, total: 175, valorRecibido: 25, deuda: 10, lineas: 7, abonado: { total: 15, ...sinOrigen }, bolsillos: [] },
+      }),
+      gasto('f6', 60, {
+        invoice: { id: 'f6', saldo: 60, total: 60, valorRecibido: 60, deuda: 60, lineas: 3, abonado: { total: 0, ...sinOrigen }, bolsillos: [] },
+      }),
+    ]);
+    await vista.cargar(/de la caja/);
+
+    expect(screen.getByText('$115.00 de la caja · $70.00 sin pagar')).toBeTruthy();
   });
 });
 
@@ -201,6 +224,8 @@ describe('Pie del KPI de Gastos · de dónde salió la plata de los abonos', () 
           id: 'f7',
           saldo: 0,
           total: 25,
+          valorRecibido: 25,
+          deuda: 0,
           lineas: 1,
           abonado: { total: 25, bolsillo: 25, saldoAFavor: 0, prestamista: 0 },
           bolsillos: ['Evanan'],
@@ -220,6 +245,8 @@ describe('Pie del KPI de Gastos · de dónde salió la plata de los abonos', () 
           id: 'f10',
           saldo: 0,
           total: 25,
+          valorRecibido: 25,
+          deuda: 0,
           lineas: 1,
           abonado: { total: 25, bolsillo: 0, saldoAFavor: 25, prestamista: 0 },
           bolsillos: [],
@@ -260,6 +287,8 @@ describe('Pie del KPI de Gastos · de dónde salió la plata de los abonos', () 
           id: 'f11',
           saldo: 10,
           total: 25,
+          valorRecibido: 25,
+          deuda: 10,
           lineas: 1,
           abonado: { total: 15, bolsillo: 0, saldoAFavor: 15, prestamista: 0 },
           bolsillos: [],
@@ -288,6 +317,8 @@ describe('Pie del KPI de Gastos · de dónde salió la plata de los abonos', () 
           id: 'f12',
           saldo: 0,
           total: 25,
+          valorRecibido: 25,
+          deuda: 0,
           lineas: 1,
           abonado: { total: 25, bolsillo: 25, saldoAFavor: 0, prestamista: 0 },
           bolsillos: ['Evanan'],

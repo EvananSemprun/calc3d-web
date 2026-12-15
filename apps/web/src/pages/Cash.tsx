@@ -24,6 +24,7 @@ import {
   useAvisoDeConciliacion,
   useBorrarConAvisoDeConciliacion,
 } from '@/features/cash/aviso-de-conciliacion';
+import { recordatorioDeConciliacion } from '@/features/cash/ultima-conciliacion';
 import { notify } from '@/components/toast';
 import { useMoney, useSettings } from '@/features/settings/useSettings';
 import { todayKey } from '@/lib/today';
@@ -78,7 +79,11 @@ export function CashPage() {
   const faltante = data.reconciliations.find(
     (c) => c.status === 'CONFIRMED' && c.kind === 'SHORT' && !c.adjustment,
   );
-  const toca = tocaConciliar(data, settings?.reconciliationFrequency ?? 'NONE');
+  const toca = recordatorioDeConciliacion(
+    data.reconciliations,
+    settings?.reconciliationFrequency ?? 'NONE',
+    todayKey(),
+  );
 
   return (
     <div className="space-y-5">
@@ -158,34 +163,6 @@ export function CashPage() {
 }
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-VE', { timeZone: 'UTC' });
-
-/** Cada cuánto toca conciliar, en días. `NONE` = el dueño no quiere recordatorio. */
-const CADA: Record<string, number> = { WEEKLY: 7, BIWEEKLY: 14, MONTHLY: 30 };
-
-/**
- * Si ya pasó el momento de conciliar, según la frecuencia configurada.
- *
- * ⚠️ "Hoy" se decide en hora LOCAL con `todayKey()`.
- * `new Date().toISOString().slice(0,10)` es hoy en UTC, y en Venezuela (UTC−4)
- * eso significa que desde las 20:00 la app cree que ya es mañana — ya rompió
- * siete lugares en este proyecto.
- *
- * Es un recordatorio, no una regla: conciliar cualquier día sigue estando bien.
- */
-function tocaConciliar(data: CashSummary, frecuencia: string) {
-  const cada = CADA[frecuencia];
-  if (!cada) return null;
-
-  const ultima = data.reconciliations.find((c) => c.status === 'CONFIRMED');
-  if (!ultima) return { dias: null as number | null, cada };
-
-  const unDia = 24 * 60 * 60 * 1000;
-  const dias = Math.floor(
-    (Date.parse(`${todayKey()}T00:00:00Z`) - Date.parse(ultima.date.slice(0, 10) + 'T00:00:00Z')) /
-      unDia,
-  );
-  return dias >= cada ? { dias, cada } : null;
-}
 
 /**
  * Las líneas de "De dónde sale el saldo", en el orden de `CASH_SIGN`.

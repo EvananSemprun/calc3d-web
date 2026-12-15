@@ -56,6 +56,8 @@ const RESULTADO_BASE: ResultadoDeOperacion = {
   mesesCompletos: ['2026-09', '2026-10'],
   tramosSueltos: false,
   mesesSinContar: [],
+  compradoSinContar: 0,
+  ultimoCierre: '2026-10',
   mesesConConsumoNegativo: [],
   ajustePorMedicion: 0,
 };
@@ -228,18 +230,22 @@ describe('«Resultado de la operación» del Dashboard', () => {
     expect(screen.queryByText(/sigue en el estante/)).toBeNull();
   });
 
-  it('en un rango PARCIAL el pie no afirma «sigue en el estante»', async () => {
+  it('en un rango PARCIAL el pie separa lo no contado de lo que quedó al cierre', async () => {
     const vista = montar({
       ...RESULTADO_BASE,
+      filamentoEnEstante: 486.91,
       tramosSueltos: true,
-      mesesCompletos: ['2026-09'],
-      mesesSinContar: ['2026-10'],
+      mesesCompletos: ['2026-10', '2026-11'],
+      mesesSinContar: ['2026-12'],
+      compradoSinContar: 214,
+      ultimoCierre: '2026-11',
     });
-    await vista.cargar(/todavía no se puede descontar/);
+    await vista.cargar(/acá no se resta/);
 
-    const pie = screen.getByText(/todavía no se puede descontar/);
-    expect(pie.textContent).toContain('no hay conteo cerrado');
-    expect(screen.queryByText(/sigue en el estante/)).toBeNull();
+    expect(screen.getByText(/acá no se resta/).textContent).toContain(
+      '$214.00 comprados en diciembre (todavía sin conteo) + $272.91 comprados hasta noviembre que no se han consumido',
+    );
+    expect(screen.queryByText(/de ese tramo no hay conteo cerrado/)).toBeNull();
   });
 
   it('sin filamento en el estante no inventa una explicación', async () => {

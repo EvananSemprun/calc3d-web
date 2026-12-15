@@ -1,11 +1,6 @@
 import type { ResultadoDeOperacion } from '@calc3d/shared';
+import { enEspanol } from '@/lib/lista';
 import { labelMes } from '@/lib/today';
-
-/** «octubre y noviembre de 2026» / «a, b y c»: lista en español. */
-function enEspanol(partes: string[]): string {
-  if (partes.length <= 1) return partes.join('');
-  return `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
-}
 
 interface Props {
   resultado: ResultadoDeOperacion;

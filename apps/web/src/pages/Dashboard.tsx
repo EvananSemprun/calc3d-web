@@ -56,6 +56,8 @@ import { useGoalForMonth } from '@/features/goals/api';
 import { ClientesNuevosDialog } from '@/features/goals/ClientesNuevosDialog';
 import { useEquipmentRecovery } from '@/features/equipment/api';
 import { useCash, useCashBalanceAt } from '@/features/cash/api';
+import { textoDeLaUltimaConciliacion } from '@/features/cash/ultima-conciliacion';
+import { ingresosPorMes } from '@/features/finance/ingresos-por-mes';
 import { currentMonthKey, formatStoredDay, labelMes, todayKey } from '@/lib/today';
 import { Card, CardContent, CardHeader, CardTitle, ProgressBar, Select, Stat, TableSkeleton } from '@/components/ui';
 import { usePersistentState } from '@/lib/usePersistentState';
@@ -173,11 +175,10 @@ export function DashboardPage() {
     const historicoRows = saleRows.filter((r) => r.kind === 'ENCARGO');
     const historicoTotal = historicoRows.reduce((s, r) => s + r.amount, 0);
 
-    const ventas = saleRows.reduce((s, r) => s + r.amount, 0);
-    // Abonos de pedidos: dinero que entra por encargos, flujo SEPARADO de las
-    // ventas mostrador (no se genera un Sale por abono, así no hay doble conteo).
+    // Abonos de pedidos: un abono no genera un `Sale`, así que no hay doble
+    // conteo. ⚠️ NO es el total de encargos: ese suma además el histórico del
+    // Excel y sale de `porCanal`. Acá solo alimenta el pie que lo explica.
     const abonos = paymentRows.reduce((s, r) => s + r.amount, 0);
-    const ingresos = ventas + abonos;
     const gastos = expenseRows.reduce((s, r) => s + r.amount, 0);
     const inversion = expenseRows.filter((e) => e.isInvestment).reduce((s, r) => s + r.amount, 0);
     // ⚠️ La UTILIDAD se mide contra los gastos OPERATIVOS, no contra todo lo que
@@ -264,9 +265,13 @@ export function DashboardPage() {
      * KPI "Cobrado de encargos" usan `paymentRows`); la dona quedó afuera.
      *
      * ⚠️ Los abonos NO se convierten en ventas: entran UNA vez, del lado de
-     * encargos. Por eso el total de la dona es exactamente
-     * `agg.ventas + agg.abonos` = el KPI "Dinero entrado por venta"
-     * de arriba, en esta misma pantalla.
+     * encargos.
+     *
+     * ⚠️ **LAS TARJETAS LEEN ESTE MISMO REPARTO (2026-12-14).** «Ventas de
+     * mostrador» sumaba a mano TODAS las ventas y «Cobrado de encargos» solo los
+     * abonos: con «Todo», $1,323.00 de totales semanales del Excel figuraban
+     * como mostrador ($2,174.35 en vez de $851.35) mientras la dona los ponía en
+     * encargos. El total no cambia: solo se mueve de canal.
      */
     const porCanal = repartoPorCanal(saleRows, paymentRows);
     // La etiqueta visible se agrega acá: `shared` no conoce los textos de la UI.
@@ -310,9 +315,7 @@ export function DashboardPage() {
     }));
 
     return {
-      ventas,
       abonos,
-      ingresos,
       gastos,
       gastosOperativos,
       inversion,
@@ -472,14 +475,24 @@ export function DashboardPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat
           label="Ventas de mostrador"
-          value={<NumberTicker value={agg.ventas} format={money} />}
+          value={<NumberTicker value={agg.porCanal.mostrador} format={money} />}
           accent="yellow"
           sub={`${agg.numVentas} ventas`}
         />
         <Stat
           label="Cobrado de encargos"
-          value={<NumberTicker value={agg.abonos} format={money} />}
-          sub={moneyAlt ? `≈ ${moneyAlt(agg.abonos)}` : 'abonos del periodo'}
+          value={<NumberTicker value={agg.porCanal.encargos} format={money} />}
+          sub={
+            <>
+              {agg.historicoCount > 0
+                ? `${money(agg.abonos)} en abonos + ${money(agg.historicoTotal)} de ${agg.historicoCount} ${
+                    agg.historicoCount === 1 ? 'total semanal' : 'totales semanales'
+                  } del Excel`
+                : !moneyAlt && 'abonos del periodo'}
+              {agg.historicoCount > 0 && moneyAlt && <br />}
+              {moneyAlt && `≈ ${moneyAlt(agg.porCanal.encargos)}`}
+            </>
+          }
         />
         {/*
           ⚠️ El PIE aclara que NO es la caja (2026-11-07). «Resultado de la
@@ -487,20 +500,20 @@ export function DashboardPage() {
           rojo; un rótulo que empieza con «Dinero entrado» invita al mismo
           error, y el saldo de verdad está en la fila de abajo.
 
-          `agg.ingresos` NO es una cuenta nueva: es la que ya alimentaba el
-          resultado de la operación. Un abono no genera una venta, así que
-          sumar los dos canales no cuenta nada dos veces.
+          Es el total de `repartoPorCanal`, así que siempre es la suma de las dos
+          tarjetas de al lado. Un abono no genera una venta: nada se cuenta dos
+          veces.
         */}
         <Stat
           label="Dinero entrado por venta"
-          value={<NumberTicker value={agg.ingresos} format={money} />}
+          value={<NumberTicker value={agg.porCanal.total} format={money} />}
           accent="blue"
           // En el teléfono la fila va de a dos: el total ocupa el ancho entero
           // en vez de dejar un hueco al lado.
           className="col-span-2 lg:col-span-1"
           sub={
             <>
-              mostrador + encargos{moneyAlt ? ` · ≈ ${moneyAlt(agg.ingresos)}` : ''}
+              mostrador + encargos{moneyAlt ? ` · ≈ ${moneyAlt(agg.porCanal.total)}` : ''}
               <br />
               no es el saldo en caja
             </>
@@ -604,11 +617,11 @@ export function DashboardPage() {
               label="Saldo en caja"
               value={money(caja.balance.balance)}
               sub={
-                // La lista viene por fecha descendente: la primera confirmada en
-                // contra es la más reciente.
-                caja.reconciliations.find((c) => c.status === 'CONFIRMED' && c.kind === 'SHORT')
-                  ? 'la última conciliación dio de MENOS'
-                  : 'lo que es del negocio en la cuenta'
+                textoDeLaUltimaConciliacion(
+                  caja.reconciliations,
+                  settings?.reconciliationFrequency ?? 'NONE',
+                  todayKey(),
+                ) ?? 'lo que es del negocio en la cuenta'
               }
               /* ⚠️ ACÁ vive la alarma: un saldo en rojo es que no hay plata. */
               accent={caja.balance.balance < 0 ? 'danger' : 'blue'}
@@ -1650,17 +1663,8 @@ function AnnualIncome() {
   }, [todasLasVentas.data, anioActual]);
 
   const filas = React.useMemo(() => {
-    const mostrador = Array(12).fill(0) as number[];
-    const encargos = Array(12).fill(0) as number[];
-    for (const v of sales.data ?? []) mostrador[Number(v.date.slice(5, 7)) - 1] += v.amount;
-    for (const pago of payments.data ?? []) encargos[Number(pago.date.slice(5, 7)) - 1] += pago.amount;
-    return MESES.map((mes, i) => ({
-      mes,
-      indice: i,
-      mostrador: mostrador[i],
-      encargos: encargos[i],
-      total: mostrador[i] + encargos[i],
-    }));
+    const porMes = ingresosPorMes(sales.data ?? [], payments.data ?? []);
+    return MESES.map((mes, i) => ({ mes, indice: i, ...porMes[i] }));
   }, [sales.data, payments.data]);
 
   const total = filas.reduce((s, f) => s + f.total, 0);

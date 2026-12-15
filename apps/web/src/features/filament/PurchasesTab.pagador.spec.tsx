@@ -60,6 +60,8 @@ const factura = (
   const base = { id: 'f1', saldo: 10, total: 25, lineas: 1, ...over };
   return {
     ...base,
+    valorRecibido: over.valorRecibido ?? base.total,
+    deuda: over.deuda ?? base.saldo,
     // Por defecto **lo abonado salió todo de la caja**: el caso normal, y lo
     // que la app suponía de TODAS las facturas hasta shared 0.50.0.
     abonado: over.abonado ?? {

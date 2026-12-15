@@ -51,6 +51,7 @@ const MESES: FilaDeConsumoPorMes[] = [
 const RESULTADO: ResultadoDeOperacion = {
   ingresos: 500, gastosOperativos: 100, utilidad: 400, filamentoEnEstante: 70,
   mesesCompletos: [], tramosSueltos: false, mesesSinContar: [], mesesConConsumoNegativo: [], ajustePorMedicion: 5,
+  compradoSinContar: 0, ultimoCierre: null,
 };
 
 function montar(meses: FilaDeConsumoPorMes[] = MESES) {
