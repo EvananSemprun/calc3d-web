@@ -28,6 +28,7 @@ import { CampaignDetailPage } from '@/pages/CampaignDetail';
 import { StorePage } from '@/pages/Store';
 import { StoreRequestsPage } from '@/pages/StoreRequests';
 import { StoreBannersPage } from '@/pages/StoreBanners';
+import { StoreTrabajosPage } from '@/pages/StoreTrabajos';
 import { StoreColeccionesPage } from '@/pages/StoreColecciones';
 import { StoreProductDetailPage } from '@/pages/StoreProductDetail';
 // CRM: cargan Leaflet (pesado) → chunk aparte bajo demanda.
@@ -113,6 +114,7 @@ export function App() {
         <Route path="/store" element={<StorePage />} />
         <Route path="/store/requests" element={<StoreRequestsPage />} />
         <Route path="/store/banners" element={<StoreBannersPage />} />
+        <Route path="/store/trabajos" element={<StoreTrabajosPage />} />
         <Route path="/store/colecciones" element={<StoreColeccionesPage />} />
         <Route path="/store/:id" element={<StoreProductDetailPage />} />
         <Route

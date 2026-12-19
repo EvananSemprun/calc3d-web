@@ -2085,6 +2085,30 @@ El campo pedía un **%** y lo cortaba a enteros con `Math.round(t.discountPct *
 - No deja guardar un tramo **sin precio** ni uno que **suba** el precio de lista.
 - Tests: `StoreProductDetail.tramos.spec.tsx`.
 
+#### Trabajos entregados (2026-12-19, shared 0.117.0)
+
+`pages/StoreTrabajos.tsx` + `features/store/trabajos-api.ts`, ruta `/store/trabajos`,
+ítem «Trabajos entregados» del grupo Tienda. Es la vitrina de piezas reales ya
+entregadas que la tienda muestra en la portada y en `/impresion-3d/` (ver el
+`CLAUDE.md` de la API, «TRABAJOS ENTREGADOS»). Calcada de los banners: foto en dos
+pasos, `ReorderControls`, formulario en `Dialog`.
+
+- ⚠️ **El interruptor de la tarjeta manda el trabajo ENTERO** (`dtoDe`): el contrato
+  no admite parciales, y un `PATCH` con solo `{ visible }` da 400.
+- **El producto es opcional** («Sin producto»). Con producto, «Quiero uno así» abre su
+  ficha; sin producto —o con uno en borrador, que el desplegable marca «(borrador)»—
+  la tienda abre la cotización a medida. La tarjeta dice cuál de las dos pasa.
+- La foto y el título se validan **antes** de subir (si no, queda un objeto huérfano
+  en R2). «Para quién» va sin datos personales y la frase solo con permiso del
+  cliente: lo dice el formulario, el servidor no lo puede validar.
+- `useUpdateStoreTrabajo` recibe el id **en la llamada** (`{ id, dto }`), no en el
+  hook: la tarjeta y el formulario usan la misma mutación.
+- Tests: `pages/StoreTrabajos.spec.tsx` (10, incluido el Lector sin acciones).
+  Mutaciones en rojo el 2026-12-19, una prueba cada una: interruptor sin invertir,
+  sin exigir foto, título sin recortar, producto que no viaja, quitar producto
+  mandando `''`, mover sin reordenar, acciones y orden sin permiso, borrador sin
+  marcar, sin el aviso de permiso y «Nuevo trabajo» sin permiso.
+
 #### Texto de promoción (2026-11-29, shared 0.108.0)
 
 Cada ficha guarda un texto para mandar por WhatsApp (`promoText`, **privado**: la
