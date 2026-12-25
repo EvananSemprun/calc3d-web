@@ -121,6 +121,8 @@ export function StoreProductDetailPage() {
     material: '',
     badge: '',
     custom: false,
+    customRequired: false,
+    customHint: '',
     promoText: '',
   });
   const [grupos, setGrupos] = useState<GrupoEdit[]>([]);
@@ -148,6 +150,8 @@ export function StoreProductDetailPage() {
       material: product.material ?? '',
       badge: product.badge ?? '',
       custom: product.custom,
+      customRequired: product.customRequired ?? false,
+      customHint: product.customHint ?? '',
       promoText: product.promoText ?? '',
     });
     setSpecs(product.specs ?? []);
@@ -258,6 +262,9 @@ export function StoreProductDetailPage() {
         material: form.material.trim() || null,
         badge: form.badge.trim() || null,
         custom: form.custom,
+        // Sin personalización no hay nada que exigir: apagar la de arriba apaga esta.
+        customRequired: form.custom && form.customRequired,
+        customHint: form.customHint.trim() || null,
         // Se guarda tal cual (los saltos de línea cuentan en WhatsApp); vacío = sin texto.
         promoText: form.promoText.trim() ? form.promoText : null,
         // Las filas a medio llenar no se guardan: el diseño las mostraría vacías.
@@ -531,6 +538,26 @@ export function StoreProductDetailPage() {
                 onChange={(v) => set('custom', v)}
                 label="Se puede personalizar (nombre, logo o forma del cliente)"
               />
+              {form.custom && (
+                <>
+                  <Switch
+                    checked={form.customRequired}
+                    onChange={(v) => set('customRequired', v)}
+                    label="Personalización obligatoria"
+                  />
+                  <Field
+                    label="Texto de ayuda del cuadro"
+                    hint="El ejemplo que el cliente lee dentro del cuadro de personalización. Vacío = el texto de siempre."
+                  >
+                    <Input
+                      maxLength={200}
+                      placeholder="Ej.: iniciales A y B, texto 14/02/2027, rojo con blanco"
+                      value={form.customHint}
+                      onChange={(e) => set('customHint', e.target.value)}
+                    />
+                  </Field>
+                </>
+              )}
               <Field
                 label="Categoría"
                 hint={

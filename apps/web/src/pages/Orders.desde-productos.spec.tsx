@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -50,10 +50,12 @@ const LLAVEROS = {
   },
 };
 
+let fichas: unknown[] = [LLAVEROS];
+
 function respuesta(url: string) {
   if (url === '/orders') return { data: [] };
   if (url === '/clients') return { data: [{ id: 'c1', name: 'Cliente Uno' }] };
-  if (url === '/store/products') return { data: [LLAVEROS] };
+  if (url === '/store/products') return { data: fichas };
   if (url === '/settings')
     return { data: { currency: 'USD', locale: 'es-VE', productAlertMinMarginPct: 0.15 } };
   if (url === '/exchange-rates') return { data: { rates: [] } };
@@ -200,5 +202,40 @@ describe('Nuevo encargo — agregar desde productos (caso #60)', () => {
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Llaveros personalizados · Letra B · Grande · "ANA"')).toBeInTheDocument();
     expect(precio(1)).toBe('3');
+  });
+});
+
+describe('Nuevo encargo — personalización obligatoria', () => {
+  const AVISO = /Falta la personalización/;
+  beforeEach(() => {
+    mocks.get.mockReset();
+    mocks.post.mockReset();
+  });
+  afterEach(() => {
+    fichas = [LLAVEROS];
+  });
+
+  it('avisa en el diálogo y en la línea, pero deja agregar igual', async () => {
+    fichas = [{ ...LLAVEROS, customRequired: true }];
+    await montar();
+    await elegir('Agregar desde productos', /Llaveros personalizados/);
+    const dialogo = await screen.findByRole('dialog', { name: /Llaveros personalizados/ });
+    expect(within(dialogo).getByText(AVISO)).toBeInTheDocument();
+    fireEvent.change(within(dialogo).getByLabelText(/Personalización/), { target: { value: '   ' } });
+    expect(within(dialogo).getByText(AVISO)).toBeInTheDocument();
+    fireEvent.change(within(dialogo).getByLabelText(/Personalización/), { target: { value: 'ANA' } });
+    expect(within(dialogo).queryByText(AVISO)).toBeNull();
+    fireEvent.change(within(dialogo).getByLabelText(/Personalización/), { target: { value: '' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Agregar' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /Llaveros personalizados/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText(AVISO)).toBeInTheDocument();
+  });
+
+  it('opcional: no avisa nada', async () => {
+    await montar();
+    await agregarLlaveros('Letra B', 1);
+    expect(screen.queryByText(AVISO)).toBeNull();
   });
 });

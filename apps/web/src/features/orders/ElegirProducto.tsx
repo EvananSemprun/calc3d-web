@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import type { OrderLineDto, OrderLineOption, ProductoParaEncargo } from '@calc3d/shared';
+import {
+  exigePersonalizacion,
+  faltaPersonalizacion,
+  type OrderLineDto,
+  type OrderLineOption,
+  type ProductoParaEncargo,
+} from '@calc3d/shared';
 import { Button, Field, FieldGrid, NumberInput, Select, Textarea } from '@/components/ui';
 import { Dialog } from '@/components/overlays';
 import { useMoney } from '@/features/settings/useSettings';
@@ -116,6 +122,7 @@ export function ElegirProducto({
           <div className="col-span-full">
             <Field
               label="Personalización"
+              required={exigePersonalizacion(producto)}
               hint="Nombre, texto o detalle que lleva la pieza. Sale entre comillas en la nota y el WhatsApp."
             >
               <Textarea
@@ -131,6 +138,12 @@ export function ElegirProducto({
         {faltan.length > 0 && (
           <p className="rounded-md border border-warning/50 bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning">
             Falta elegir: {faltan.join(', ')}. Puedes agregarlo igual y elegirlo después.
+          </p>
+        )}
+
+        {faltaPersonalizacion({ customNote: nota }, producto) && (
+          <p className="rounded-md border border-warning/50 bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning">
+            Falta la personalización. Puedes agregarlo igual y escribirla después.
           </p>
         )}
 

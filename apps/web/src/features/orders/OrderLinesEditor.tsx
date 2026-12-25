@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
   diasDeProduccion,
+  faltaPersonalizacion,
   orderTotal,
   type OrderLineDto,
   type PrecioDeLineaDeEncargo,
@@ -356,6 +357,9 @@ function DetalleDeProducto({
         <p className={AMBAR}>Este producto ya no existe en la tienda: el precio queda como está.</p>
       )}
       {faltan.length > 0 && <p className={AMBAR}>Falta elegir: {faltan.join(', ')}.</p>}
+      {producto && faltaPersonalizacion(linea, producto) && (
+        <p className={AMBAR}>Falta la personalización.</p>
+      )}
       {producto && primeraDelProducto && precio.cantidadDelProducto < producto.minQty && (
         <p className={AMBAR}>
           El pedido mínimo de {producto.name} es {producto.minQty} (van {precio.cantidadDelProducto}).

@@ -74,6 +74,10 @@ export interface StoreProduct {
   material: string | null;
   badge: string | null;
   custom: boolean;
+  /** Sin nota no se puede pedir en la tienda. Solo cuenta con `custom`. */
+  customRequired?: boolean;
+  /** Ejemplo dentro del cuadro de personalización de la tienda; null = el genérico. */
+  customHint?: string | null;
   specs: { label: string; value: string }[];
   /** Tramos de precio por cantidad (mayoreo): desde minQty, discountPct (fracción). */
   /** Tramos de mayoreo. Cada uno trae SU precio fijo (`unitPriceUsd`, la forma nueva)

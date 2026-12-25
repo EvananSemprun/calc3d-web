@@ -2109,6 +2109,15 @@ pasos, `ReorderControls`, formulario en `Dialog`.
   mandando `''`, mover sin reordenar, acciones y orden sin permiso, borrador sin
   marcar, sin el aviso de permiso y «Nuevo trabajo» sin permiso.
 
+#### Personalización obligatoria (2026-12-25, shared 0.118.0)
+
+- En la ficha, debajo de «Se puede personalizar», aparecen **«Personalización obligatoria»**
+  y **«Texto de ayuda del cuadro»**, solo con esa opción encendida. Apagarla guarda
+  `customRequired: false`.
+- Al armar un encargo desde productos **avisa y no bloquea** (`faltaPersonalizacion` de
+  shared), en el diálogo y en la línea: igual que una opción obligatoria sin elegir.
+- Tests: `StoreProductDetail.personalizacion.spec.tsx` y `Orders.desde-productos.spec.tsx`.
+
 #### Texto de promoción (2026-11-29, shared 0.108.0)
 
 Cada ficha guarda un texto para mandar por WhatsApp (`promoText`, **privado**: la

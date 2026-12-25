@@ -12,6 +12,7 @@ const ARBOL: ProductoParaEncargo = {
   leadTimeDays: 2,
   priceTiers: [{ minQty: 5, unitPriceUsd: 8 }],
   custom: false,
+  customRequired: false,
   optionGroups: [
     { name: 'Tamaño', required: false, options: [{ value: 'Grande', priceDeltaUsd: 2, leadTimeDays: null }] },
   ],

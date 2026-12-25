@@ -28,6 +28,7 @@ export function aProductoParaEncargo(p: StoreProduct): ProductoParaEncargo {
     leadTimeDays: p.leadTimeDays,
     priceTiers: p.priceTiers,
     custom: p.custom,
+    customRequired: p.customRequired ?? false,
     optionGroups: p.optionGroups.map((g) => ({
       name: g.name,
       required: g.required,
