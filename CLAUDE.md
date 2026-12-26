@@ -2118,6 +2118,20 @@ pasos, `ReorderControls`, formulario en `Dialog`.
   shared), en el diálogo y en la línea: igual que una opción obligatoria sin elegir.
 - Tests: `StoreProductDetail.personalizacion.spec.tsx` y `Orders.desde-productos.spec.tsx`.
 
+#### Campos de personalización y foto por producto (2026-12-25, shared 0.119.0)
+
+- `features/store/CamposEditor.tsx` + `campos-en-edicion.ts`, dentro de la ficha y solo con
+  «Se puede personalizar». Con algún campo se ESCONDEN «Personalización obligatoria» y el
+  texto de ayuda; se siguen guardando.
+- ⚠️ **«Solo para esta opción» apunta a la `clave` local de la opción, no a su nombre.** Por
+  eso `OpcionEdit` lleva `clave`: renombrar la opción no desconecta el campo y borrarla
+  frena el guardado. El nombre se resuelve en `aGuardar`.
+- Encargo desde productos: `ElegirProducto` pide los campos, avisa los que faltan y no
+  bloquea. Los datos que la línea ya traía y la ficha dejó de pedir se conservan.
+- Un valor se vuelve enlace solo si es `http(s)` (`DatosDePersonalizacion`): lo escribió un
+  cliente.
+- Tests: `StoreProductDetail.campos.spec.tsx`, `Orders.desde-productos.spec.tsx`.
+
 #### Texto de promoción (2026-11-29, shared 0.108.0)
 
 Cada ficha guarda un texto para mandar por WhatsApp (`promoText`, **privado**: la

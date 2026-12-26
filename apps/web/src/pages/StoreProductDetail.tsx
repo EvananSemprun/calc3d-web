@@ -32,6 +32,8 @@ import {
 } from '@/features/store/api';
 import { StoreCategoriesModal } from '@/features/store/StoreCategoriesModal';
 import { ReorderControls } from '@/features/store/ReorderControls';
+import { CamposEditor } from '@/features/store/CamposEditor';
+import { aEdicion, aGuardar, nuevaClave, type CampoEnEdicion } from '@/features/store/campos-en-edicion';
 import { TextoPromo } from '@/features/store/TextoPromo';
 import {
   Badge,
@@ -58,6 +60,8 @@ import {
  */
 interface OpcionEdit {
   id?: string;
+  /** Identidad local, también en las nuevas: de ella cuelga «Solo para esta opción». */
+  clave: string;
   value: string;
   priceDeltaUsd: number;
   swatchHex: string | null;
@@ -78,6 +82,15 @@ interface GrupoEdit {
   drivesPhoto: boolean;
   options: OpcionEdit[];
 }
+
+const opcionVacia = (): OpcionEdit => ({
+  clave: nuevaClave(),
+  value: '',
+  priceDeltaUsd: 0,
+  swatchHex: null,
+  leadTimeDays: null,
+  images: [],
+});
 
 /** Columnas de «Precios por cantidad»: los encabezados y cada fila usan ESTA misma. */
 const GRILLA_DE_TRAMO =
@@ -123,8 +136,10 @@ export function StoreProductDetailPage() {
     custom: false,
     customRequired: false,
     customHint: '',
+    customPhoto: true,
     promoText: '',
   });
+  const [campos, setCampos] = useState<CampoEnEdicion[]>([]);
   const [grupos, setGrupos] = useState<GrupoEdit[]>([]);
   const [specs, setSpecs] = useState<{ label: string; value: string }[]>([]);
   // Tramos de precio por cantidad. En la UI el descuento va en %, se guarda fracción.
@@ -152,6 +167,7 @@ export function StoreProductDetailPage() {
       custom: product.custom,
       customRequired: product.customRequired ?? false,
       customHint: product.customHint ?? '',
+      customPhoto: product.customPhoto ?? true,
       promoText: product.promoText ?? '',
     });
     setSpecs(product.specs ?? []);
@@ -166,22 +182,23 @@ export function StoreProductDetailPage() {
         Number((Number(product.priceUsd) * (1 - (t.discountPct ?? 0))).toFixed(4)),
     })),
   );
-    setGrupos(
-      product.optionGroups.map((g) => ({
+    const gruposEnEdicion = product.optionGroups.map((g) => ({
         id: g.id,
         name: g.name,
         required: g.required,
         drivesPhoto: g.drivesPhoto,
         options: g.options.map((o) => ({
           id: o.id,
+          clave: o.id,
           value: o.value,
           priceDeltaUsd: Number(o.priceDeltaUsd),
           swatchHex: o.swatchHex,
           leadTimeDays: o.leadTimeDays ?? null,
           images: o.images ?? [],
         })),
-      })),
-    );
+      }));
+    setGrupos(gruposEnEdicion);
+    setCampos(aEdicion(product.customFields ?? [], gruposEnEdicion));
   }, [product]);
 
   // ⚠️ ARRIBA del return temprano: un hook despues de un return cambia la cantidad de
@@ -246,6 +263,11 @@ export function StoreProductDetailPage() {
         return;
       }
     }
+    const camposListos = aGuardar(campos, grupos);
+    if (form.custom && 'error' in camposListos) {
+      notify.error(camposListos.error);
+      return;
+    }
     try {
       await update.mutateAsync({
         priceTiers: tramosLimpios,
@@ -265,6 +287,9 @@ export function StoreProductDetailPage() {
         // Sin personalización no hay nada que exigir: apagar la de arriba apaga esta.
         customRequired: form.custom && form.customRequired,
         customHint: form.customHint.trim() || null,
+        customPhoto: form.customPhoto,
+        // Con la personalización apagada no se exige arreglarlos: quedan como estaban.
+        ...('campos' in camposListos ? { customFields: camposListos.campos } : {}),
         // Se guarda tal cual (los saltos de línea cuentan en WhatsApp); vacío = sin texto.
         promoText: form.promoText.trim() ? form.promoText : null,
         // Las filas a medio llenar no se guardan: el diseño las mostraría vacías.
@@ -539,6 +564,17 @@ export function StoreProductDetailPage() {
                 label="Se puede personalizar (nombre, logo o forma del cliente)"
               />
               {form.custom && (
+                <>
+                  <Switch
+                    checked={form.customPhoto}
+                    onChange={(v) => set('customPhoto', v)}
+                    label="El cliente puede agregar una foto"
+                  />
+                  <CamposEditor campos={campos} grupos={grupos} onChange={setCampos} />
+                </>
+              )}
+              {/* Con campos, el cuadro único no existe: lo suyo se esconde, sin borrarse. */}
+              {form.custom && campos.length === 0 && (
                 <>
                   <Switch
                     checked={form.customRequired}
@@ -1086,7 +1122,7 @@ function OpcionesEditor({
                   setGrupo(gi, {
                     options: [
                       ...grupo.options,
-                      { value: '', priceDeltaUsd: 0, swatchHex: null, leadTimeDays: null, images: [] },
+                      opcionVacia(),
                     ],
                   })
                 }
@@ -1107,7 +1143,7 @@ function OpcionesEditor({
                 name: '',
                 required: false,
                 drivesPhoto: false,
-                options: [{ value: '', priceDeltaUsd: 0, swatchHex: null, leadTimeDays: null, images: [] }],
+                options: [opcionVacia()],
               },
             ])
           }

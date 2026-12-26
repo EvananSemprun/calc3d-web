@@ -1,4 +1,4 @@
-import type { StoreCategoryVisibilityResult, StorePriceTier } from '@calc3d/shared';
+import type { StoreCategoryVisibilityResult, StoreCustomField, StorePriceTier } from '@calc3d/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   StoreProductCreateDto,
@@ -78,6 +78,10 @@ export interface StoreProduct {
   customRequired?: boolean;
   /** Ejemplo dentro del cuadro de personalización de la tienda; null = el genérico. */
   customHint?: string | null;
+  /** Campos que reemplazan al cuadro único. */
+  customFields?: StoreCustomField[];
+  /** El cliente puede agregar una foto. Ausente (API vieja) = sí. */
+  customPhoto?: boolean;
   specs: { label: string; value: string }[];
   /** Tramos de precio por cantidad (mayoreo): desde minQty, discountPct (fracción). */
   /** Tramos de mayoreo. Cada uno trae SU precio fijo (`unitPriceUsd`, la forma nueva)

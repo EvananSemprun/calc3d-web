@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import {
   diasDeProduccion,
+  camposQueFaltan,
   faltaPersonalizacion,
   orderTotal,
   type OrderLineDto,
@@ -11,6 +12,7 @@ import {
 import { Badge, Button, Input, NumberInput } from '@/components/ui';
 import { useMoney, useSettings } from '@/features/settings/useSettings';
 import { useUsdt } from '@/features/settings/useUsdt';
+import { DatosDePersonalizacion } from './DatosDePersonalizacion';
 import { ElegirProducto, gruposObligatoriosSinElegir } from './ElegirProducto';
 import { aLineaDelMotor, descripcionDeLineaDto, preciosDeLineas } from './producto-para-encargo';
 
@@ -245,12 +247,12 @@ export function OrderLinesEditor({
         <ElegirProducto
           producto={productoEnOpciones}
           conCantidad={false}
-          inicial={{ options: lineaEnOpciones.options, customNote: lineaEnOpciones.customNote }}
+          inicial={{ options: lineaEnOpciones.options, customNote: lineaEnOpciones.customNote, customFields: lineaEnOpciones.customFields }}
           onCerrar={() => setOpcionesDe(null)}
-          onAceptar={({ options, customNote }) => {
+          onAceptar={({ options, customNote, customFields }) => {
             // Mismo producto: el costo por unidad no depende de las opciones, así
             // que un `unitCost` congelado se conserva.
-            setLine(opcionesDe, { options, customNote });
+            setLine(opcionesDe, { options, customNote, customFields });
             setOpcionesDe(null);
           }}
         />
@@ -303,11 +305,13 @@ function DetalleDeProducto({
   const especial = linea.priceMode !== 'SUGERIDO';
   const conOpciones = (linea.options?.length ?? 0) > 0 || !!linea.customNote?.trim();
   const dias = producto ? diasDeProduccion(aLineaDelMotor(linea), producto) : null;
+  const datosQueFaltan = producto ? camposQueFaltan(linea, producto) : [];
   const faltan = producto ? gruposObligatoriosSinElegir(producto, linea.options) : [];
 
   return (
     <div className="col-span-full space-y-1 pb-1 text-xs">
       {conOpciones && <p className="text-muted-foreground">{descripcionDeLineaDto(linea)}</p>}
+      <DatosDePersonalizacion datos={linea.customFields} />
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {especial ? (
@@ -357,6 +361,7 @@ function DetalleDeProducto({
         <p className={AMBAR}>Este producto ya no existe en la tienda: el precio queda como está.</p>
       )}
       {faltan.length > 0 && <p className={AMBAR}>Falta elegir: {faltan.join(', ')}.</p>}
+      {datosQueFaltan.length > 0 && <p className={AMBAR}>Faltan datos: {datosQueFaltan.join(', ')}.</p>}
       {producto && faltaPersonalizacion(linea, producto) && (
         <p className={AMBAR}>Falta la personalización.</p>
       )}

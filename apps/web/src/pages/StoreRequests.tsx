@@ -1,3 +1,4 @@
+import { DatosDePersonalizacion } from '@/features/orders/DatosDePersonalizacion';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, Inbox, MessageCircle, Trash2, X } from 'lucide-react';
@@ -229,6 +230,7 @@ function RequestCard({
                     {opciones && (
                       <span className="block text-xs text-muted-foreground">{opciones}</span>
                     )}
+                    <DatosDePersonalizacion datos={l.customFields} />
                     {l.customNote && (
                       <span className="block text-xs text-muted-foreground">
                         Nota: {l.customNote}

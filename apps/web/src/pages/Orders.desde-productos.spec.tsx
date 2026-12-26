@@ -239,3 +239,60 @@ describe('Nuevo encargo — personalización obligatoria', () => {
     expect(screen.queryByText(AVISO)).toBeNull();
   });
 });
+
+describe('Nuevo encargo — campos de personalización', () => {
+  const base = { maxLength: null, options: [], hint: null, required: true, onlyFor: null };
+  const CON_CAMPOS = {
+    ...LLAVEROS,
+    customRequired: true,
+    customFields: [
+      { ...base, id: 'c', label: 'Color', type: 'LIST', options: ['Rojo', 'Blanco'] },
+      { ...base, id: 'i', label: 'Inicial', type: 'TEXT', maxLength: 1 },
+      { ...base, id: 'u', label: 'Enlace', type: 'LINK', onlyFor: { group: 'Modelo', value: 'Letra B' } },
+    ],
+  };
+  beforeEach(() => {
+    mocks.get.mockReset();
+    mocks.post.mockReset();
+    fichas = [CON_CAMPOS];
+  });
+  afterEach(() => {
+    fichas = [LLAVEROS];
+  });
+  const abrirDialogo = async () => {
+    await elegir('Agregar desde productos', /Llaveros personalizados/);
+    return screen.findByRole('dialog', { name: /Llaveros personalizados/ });
+  };
+
+  it('pide cada campo, muestra cada dato en su línea y lo guarda con su nombre', async () => {
+    await montar();
+    const dialogo = await abrirDialogo();
+    expect(within(dialogo).queryByLabelText('Enlace')).toBeNull();
+    await elegir('Modelo', 'Ficha de póker');
+    await elegir('Color', 'Rojo');
+    fireEvent.change(within(dialogo).getByLabelText('Inicial'), { target: { value: 'Y' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Agregar' }));
+    expect(await screen.findByText('Color: Rojo')).toBeInTheDocument();
+    expect(screen.getByText('Inicial: Y')).toBeInTheDocument();
+    expect(screen.queryByText(/Falta/)).toBeNull();
+    await elegir('Cliente', 'Cliente Uno');
+    fireEvent.click(screen.getByRole('button', { name: /^(Crear|Guardar)/ }));
+    await waitFor(() => expect(mocks.post).toHaveBeenCalled());
+    expect(mocks.post.mock.calls[0][1].lines[0].customFields).toEqual([
+      { campo: 'Color', valor: 'Rojo' },
+      { campo: 'Inicial', valor: 'Y' },
+    ]);
+  });
+
+  it('avisa qué falta, según el modelo elegido, y deja agregar igual', async () => {
+    await montar();
+    const dialogo = await abrirDialogo();
+    await elegir('Modelo', 'Letra B');
+    expect(within(dialogo).getByText(/Faltan datos: Color, Inicial, Enlace/)).toBeInTheDocument();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Agregar' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: /Llaveros personalizados/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText(/Faltan datos: Color, Inicial, Enlace/)).toBeInTheDocument();
+  });
+});

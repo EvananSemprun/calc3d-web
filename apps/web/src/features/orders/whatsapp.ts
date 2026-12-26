@@ -1,5 +1,5 @@
 import type { OrderLineDto, ProductoParaEncargo } from '@calc3d/shared';
-import { descripcionDeLineaDto, preciosDeLineas } from './producto-para-encargo';
+import { preciosDeLineas, renglonesDeLineaDto } from './producto-para-encargo';
 
 /**
  * Los renglones del resumen que se le manda al cliente por WhatsApp (spec «encargos desde
@@ -43,7 +43,9 @@ export function renglonesDeWhatsApp(
   const dichos = new Set<string>();
 
   lineas.forEach((l, i) => {
-    salida.push(`• ${l.quantity} ${l.unit ?? ''} ${descripcionDeLineaDto(l)}`.replace(/ {2,}/g, ' '));
+    const [titulo, ...datos] = renglonesDeLineaDto(l);
+    salida.push(`• ${l.quantity} ${l.unit ?? ''} ${titulo}`.replace(/ {2,}/g, ' '));
+    salida.push(...datos.map((d) => `   ${d}`));
 
     const clave = claveDeTramo(l, i);
     const p = precios?.[i];

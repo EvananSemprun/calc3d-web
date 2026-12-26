@@ -37,6 +37,11 @@ const SOLICITUD = {
       options: {},
       unitPrice: 10,
       customNote: 'con mi logo',
+      customFields: [
+        { campo: 'Iniciales', valor: 'Y y J' },
+        { campo: 'Canción', valor: 'https://open.spotify.com/track/1' },
+        { campo: 'Otro', valor: 'javascript:alert(1)' },
+      ],
       customImageUrl: 'https://cdn.example/org/custom-uploads/x.png',
     },
   ],
@@ -68,6 +73,14 @@ function montar() {
 
 describe('Bandeja: personalización del cliente', () => {
   beforeEach(() => mocks.get.mockReset());
+
+  it('cada campo en su línea; solo un enlace http se puede tocar', async () => {
+    montar();
+    expect(await screen.findByText('Iniciales: Y y J')).toBeInTheDocument();
+    const enlace = screen.getByRole('link', { name: 'https://open.spotify.com/track/1' });
+    expect(enlace).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText('Otro: javascript:alert(1)').querySelector('a')).toBeNull();
+  });
 
   it('muestra la nota y la foto (miniatura con la URL) de la línea', async () => {
     montar();

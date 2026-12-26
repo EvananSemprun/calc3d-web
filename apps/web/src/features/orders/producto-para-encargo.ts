@@ -1,8 +1,10 @@
 import {
   aplicarPrecios,
+  camposPublicables,
   descripcionDeLinea,
   diasDeProduccion,
   preciosDeEncargo,
+  renglonesDeLinea,
   type OrderLine,
   type OrderLineDto,
   type PrecioDeLineaDeEncargo,
@@ -29,6 +31,7 @@ export function aProductoParaEncargo(p: StoreProduct): ProductoParaEncargo {
     priceTiers: p.priceTiers,
     custom: p.custom,
     customRequired: p.customRequired ?? false,
+    customFields: camposPublicables({ custom: true, customFields: p.customFields }),
     optionGroups: p.optionGroups.map((g) => ({
       name: g.name,
       required: g.required,
@@ -61,7 +64,12 @@ export const preciosDeLineas = (
   productos: ProductoParaEncargo[],
 ): PrecioDeLineaDeEncargo[] => preciosDeEncargo(lineas.map(aLineaDelMotor), productos);
 
-export const descripcionDeLineaDto = (l: OrderLineDto): string => descripcionDeLinea(aLineaDelMotor(l));
+/** La línea SIN sus campos: esos van aparte, uno por renglón. */
+export const descripcionDeLineaDto = (l: OrderLineDto): string =>
+  descripcionDeLinea({ ...aLineaDelMotor(l), customFields: undefined });
+
+/** La descripción y, debajo, cada campo con su nombre. */
+export const renglonesDeLineaDto = (l: OrderLineDto): string[] => renglonesDeLinea(aLineaDelMotor(l));
 
 /**
  * `aplicarPrecios` sobre las líneas del formulario: solo cambia el `unitPrice` de las

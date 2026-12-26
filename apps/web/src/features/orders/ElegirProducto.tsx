@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import {
+  campoAplica,
+  camposQueFaltan,
   exigePersonalizacion,
   faltaPersonalizacion,
   type OrderLineDto,
   type OrderLineOption,
   type ProductoParaEncargo,
+  type StoreCustomField,
 } from '@calc3d/shared';
-import { Button, Field, FieldGrid, NumberInput, Select, Textarea } from '@/components/ui';
+import { Button, Field, FieldGrid, Input, NumberInput, Select, Textarea } from '@/components/ui';
 import { Dialog } from '@/components/overlays';
 import { useMoney } from '@/features/settings/useSettings';
 
@@ -16,7 +19,30 @@ const LARGO_DE_NOTA = 500;
 export interface EleccionDeProducto {
   options: OrderLineOption[];
   customNote: string | null;
+  /** Ausente = la línea no lleva campos. */
+  customFields: OrderLineDto['customFields'];
   quantity: number;
+}
+
+/**
+ * Los campos que se editan: los de la ficha que se piden con estas opciones y, como texto,
+ * los que la línea ya traía y la ficha dejó de tener (se renombraron o se quitaron). Sin
+ * esto último, abrir «Opciones» borraría en silencio lo que pidió el cliente.
+ */
+function camposEditables(
+  producto: ProductoParaEncargo,
+  options: OrderLineOption[],
+  previos: OrderLineDto['customFields'],
+): Pick<StoreCustomField, 'label' | 'type' | 'options' | 'maxLength' | 'hint' | 'required'>[] {
+  const elegidas = Object.fromEntries(options.map((o) => [o.grupo, o.valor]));
+  const deLaFicha = producto.custom ? (producto.customFields ?? []) : [];
+  const viejos = (previos ?? []).filter((d) => !deLaFicha.some((c) => c.label === d.campo));
+  return [
+    ...deLaFicha.filter((c) => campoAplica(c, elegidas)),
+    ...viejos.map((d) => ({
+      label: d.campo, type: 'TEXT' as const, options: [], maxLength: 500, hint: null, required: false,
+    })),
+  ];
 }
 
 /** Los grupos obligatorios que se quedaron sin valor. Avisa, no bloquea (spec §6.4). */
@@ -51,7 +77,7 @@ export function ElegirProducto({
   onCerrar,
 }: {
   producto: ProductoParaEncargo;
-  inicial?: { options?: OrderLineOption[]; customNote?: string | null; quantity?: number };
+  inicial?: { options?: OrderLineOption[]; customNote?: string | null; customFields?: OrderLineDto['customFields']; quantity?: number };
   /** Al agregar se pide la cantidad; al cambiar opciones de una línea, la cantidad se edita en la línea. */
   conCantidad: boolean;
   onAceptar: (eleccion: EleccionDeProducto) => void;
@@ -62,12 +88,21 @@ export function ElegirProducto({
     Object.fromEntries((inicial?.options ?? []).map((o) => [o.grupo, o.valor])),
   );
   const [nota, setNota] = useState(inicial?.customNote ?? '');
+  const [datos, setDatos] = useState<Record<string, string>>(() =>
+    Object.fromEntries((inicial?.customFields ?? []).map((d) => [d.campo, d.valor])),
+  );
   const [cantidad, setCantidad] = useState(inicial?.quantity ?? Math.max(1, producto.minQty));
 
   const options: OrderLineOption[] = producto.optionGroups
     .filter((g) => elegidas[g.name])
     .map((g) => ({ grupo: g.name, valor: elegidas[g.name] }));
   const faltan = gruposObligatoriosSinElegir(producto, options);
+  const campos = camposEditables(producto, options, inicial?.customFields);
+  const customFields = campos
+    .map((c) => ({ campo: c.label, valor: (datos[c.label] ?? '').trim() }))
+    .filter((d) => d.valor);
+  const datosQueFaltan = camposQueFaltan({ options, customFields }, producto);
+  const conCampos = campos.length > 0;
 
   const etiquetaDeOpcion = (o: { value: string; priceDeltaUsd: number; leadTimeDays: number | null }) => {
     const extras = [
@@ -84,7 +119,12 @@ export function ElegirProducto({
     e.preventDefault();
     if (!cantidadValida) return;
     const limpia = nota.trim();
-    onAceptar({ options, customNote: limpia ? limpia : null, quantity: cantidad });
+    onAceptar({
+      options,
+      customNote: limpia ? limpia : null,
+      customFields: customFields.length ? customFields : undefined,
+      quantity: cantidad,
+    });
   };
 
   return (
@@ -111,6 +151,30 @@ export function ElegirProducto({
               </Select>
             </Field>
           ))}
+          {campos.map((c) => (
+            <Field key={c.label} label={c.label} required={c.required} hint={c.hint ?? undefined}>
+              {c.type === 'LIST' ? (
+                <Select
+                  value={datos[c.label] ?? ''}
+                  onChange={(e) => setDatos((prev) => ({ ...prev, [c.label]: e.target.value }))}
+                >
+                  <option value="">Elige…</option>
+                  {/* Un color que ya no está en la lista se sigue viendo: es lo que se pidió. */}
+                  {[...new Set([...c.options, ...(datos[c.label] ? [datos[c.label]] : [])])].map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Input
+                  maxLength={c.maxLength ?? 500}
+                  value={datos[c.label] ?? ''}
+                  onChange={(e) => setDatos((prev) => ({ ...prev, [c.label]: e.target.value }))}
+                />
+              )}
+            </Field>
+          ))}
           {conCantidad && (
             <Field
               label="Cantidad"
@@ -121,7 +185,7 @@ export function ElegirProducto({
           )}
           <div className="col-span-full">
             <Field
-              label="Personalización"
+              label={conCampos ? 'Nota adicional' : 'Personalización'}
               required={exigePersonalizacion(producto)}
               hint="Nombre, texto o detalle que lleva la pieza. Sale entre comillas en la nota y el WhatsApp."
             >
@@ -138,6 +202,12 @@ export function ElegirProducto({
         {faltan.length > 0 && (
           <p className="rounded-md border border-warning/50 bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning">
             Falta elegir: {faltan.join(', ')}. Puedes agregarlo igual y elegirlo después.
+          </p>
+        )}
+
+        {datosQueFaltan.length > 0 && (
+          <p className="rounded-md border border-warning/50 bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning">
+            Faltan datos: {datosQueFaltan.join(', ')}. Puedes agregarlo igual y completarlos después.
           </p>
         )}
 
@@ -200,7 +270,7 @@ export function AgregarDesdeProductos({
           producto={elegido}
           conCantidad
           onCerrar={() => setElegido(null)}
-          onAceptar={({ options, customNote, quantity }) => {
+          onAceptar={({ options, customNote, customFields, quantity }) => {
             onAgregar({
               description: elegido.name,
               quantity,
@@ -209,6 +279,7 @@ export function AgregarDesdeProductos({
               productId: elegido.id,
               options,
               customNote,
+              customFields,
               priceMode: 'SUGERIDO',
             });
             setElegido(null);

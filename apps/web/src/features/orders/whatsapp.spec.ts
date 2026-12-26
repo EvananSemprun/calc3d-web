@@ -30,6 +30,15 @@ const linea = (extra: Partial<OrderLineDto> = {}): OrderLineDto => ({
 });
 
 describe('renglonesDeWhatsApp', () => {
+  it('cada dato de personalización va en su línea, con su nombre', () => {
+    const l = linea({ quantity: 1, unitPrice: 10, customFields: [{ campo: 'Iniciales', valor: 'Y y J' }, { campo: 'Color', valor: 'Rojo' }] });
+    expect(renglonesDeWhatsApp([l], [ARBOL], money)).toEqual([
+      '• 1 u Árbol de Navidad',
+      '   Iniciales: Y y J',
+      '   Color: Rojo',
+    ]);
+  });
+
   it('con tramo: nombre ENTERO de la ficha, cantidad total, precio del tramo y ahorro contra la lista', () => {
     const r = renglonesDeWhatsApp([linea(), linea()], [ARBOL], money);
     expect(r).toContain('   ↳ Árbol de Navidad: 6 u a $8 c/u (precio al mayor desde 5) — ahorras $2 c/u');

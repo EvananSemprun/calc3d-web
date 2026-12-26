@@ -13,6 +13,7 @@ import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Field, Input, 
 import { OrderLinesEditor, EMPTY_ORDER_LINE } from '@/features/orders/OrderLinesEditor';
 import { AgregarDesdeProductos } from '@/features/orders/ElegirProducto';
 import { AvisoFichaCambiada } from '@/features/orders/AvisoFichaCambiada';
+import { DatosDePersonalizacion } from '@/features/orders/DatosDePersonalizacion';
 import { aProductoParaEncargo, costosDeHoy, descripcionDeLineaDto } from '@/features/orders/producto-para-encargo';
 import { BloqueDeCosto } from '@/features/orders/BloqueDeCosto';
 import { renglonesDeWhatsApp } from '@/features/orders/whatsapp';
@@ -302,7 +303,10 @@ export function OrderDetailPage() {
               <tbody className="tabular">
                 {order.lines.map((l, i) => (
                   <tr key={i} className="border-b border-border/70 last:border-0">
-                    <td className="px-4 py-3">{descripcionDeLineaDto(l)}</td>
+                    <td className="px-4 py-3">
+                      {descripcionDeLineaDto(l)}
+                      <DatosDePersonalizacion datos={l.customFields} />
+                    </td>
                     <td className="px-4 py-3 text-right">
                       {l.quantity} {l.unit ?? ''}
                     </td>
