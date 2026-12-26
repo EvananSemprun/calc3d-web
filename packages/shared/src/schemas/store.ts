@@ -128,6 +128,15 @@ export const StoreCustomFieldSchema = z
     maxLength: z.number().int().min(1, 'El máximo tiene que ser 1 o más').max(200).nullable().default(null),
     /** Solo LIST. */
     options: z.array(z.string().trim().min(1, 'Hay una opción vacía').max(60)).max(40).default([]),
+    /**
+     * Solo LIST: el tono de cada opción, por su nombre. Que esté —aunque sea vacío— es lo
+     * que hace «de color» a la lista. Una opción sin tono se muestra solo con su nombre.
+     * ⚠️ No es un `type` propio a propósito: una tienda que no lo conociera lo leería como
+     * un texto de 0 letras y no dejaría agregar el producto.
+     */
+    swatches: z
+      .record(z.string(), z.string().regex(/^#[0-9a-f]{6}$/i, 'Ese tono no es un color válido'))
+      .optional(),
     hint: z.string().trim().max(120).nullable().default(null),
     required: z.boolean().default(false),
     /** Pedirlo solo con esta opción elegida. null = siempre. */
@@ -140,6 +149,9 @@ export const StoreCustomFieldSchema = z
     const falla = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
     if (c.type === 'TEXT' && c.maxLength === null) falla('maxLength', `Falta el máximo de caracteres de «${c.label}»`);
     if (c.type === 'LIST' && c.options.length === 0) falla('options', `Agrega al menos una opción en «${c.label}»`);
+    if (Object.keys(c.swatches ?? {}).some((o) => !c.options.includes(o))) {
+      falla('swatches', `Hay un tono sin su color en «${c.label}»`);
+    }
     if (!sinRepetir(c.options)) falla('options', `Hay una opción repetida en «${c.label}»`);
   });
 export type StoreCustomField = z.infer<typeof StoreCustomFieldSchema>;

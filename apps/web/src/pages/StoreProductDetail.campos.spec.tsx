@@ -93,6 +93,12 @@ describe('StoreProductDetail — campos de personalización', () => {
     expect((await guardado()).customFields).toEqual([COLOR, ENLACE]);
   });
 
+  it('ni los de un campo con tonos', async () => {
+    const deColor = { ...COLOR, swatches: { Rojo: '#c62828' } };
+    await montar({ customFields: [deColor] });
+    expect((await guardado()).customFields).toEqual([deColor]);
+  });
+
   it('con campos se esconde lo del cuadro único, sin borrarlo', async () => {
     await montar({ customFields: [COLOR] });
     expect(interruptor('Personalización obligatoria')).toBeNull();
@@ -114,6 +120,33 @@ describe('StoreProductDetail — campos de personalización', () => {
       onlyFor: { group: 'Modelo', value: 'Canción' },
     });
     expect(customFields[0].id).toBeTruthy();
+  });
+
+  it('pasar una lista a «Color» conserva las opciones y completa los tonos conocidos', async () => {
+    await montar({ customFields: [{ ...COLOR, options: ['Rojo', 'Galaxia'] }] });
+    abrir('Color 1');
+    await elegir('Tipo de campo', 'Color');
+    expect(screen.getByText('Falta el tono')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Tono de Galaxia'), { target: { value: '#112233' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar color' }));
+    fireEvent.change(screen.getByLabelText('Nombre del color 3'), { target: { value: 'vinotinto' } });
+    expect((await guardado()).customFields).toEqual([
+      {
+        ...COLOR,
+        options: ['Rojo', 'Galaxia', 'vinotinto'],
+        swatches: { Rojo: '#c62828', Galaxia: '#112233', vinotinto: '#6d1426' },
+      },
+    ]);
+  });
+
+  it('un tono elegido a mano no se pierde al renombrar; volver a lista quita los tonos', async () => {
+    const guardada = { ...COLOR, options: ['Rojo'], swatches: { Rojo: '#ff0000' } };
+    await montar({ customFields: [guardada] });
+    abrir('Color 1');
+    fireEvent.change(screen.getByLabelText('Nombre del color 1'), { target: { value: 'Azul' } });
+    expect(screen.getByLabelText('Tono de Azul')).toHaveValue('#ff0000');
+    await elegir('Tipo de campo', 'Lista de opciones');
+    expect((await guardado()).customFields).toEqual([{ ...COLOR, options: ['Azul'] }]);
   });
 
   it('ordenar y quitar', async () => {

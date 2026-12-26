@@ -777,7 +777,7 @@ cada pieza se publicaba ~12 % **más barata de lo costeado**, en silencio.
   lo dice. Comprarla en Gastos la hace volver.
 - **Una TARJETA por ficha** (2026-10-01, pedido del dueño: con filas sueltas
   "se pierde" y se escribía en una creyendo que era otra). Grilla `auto-fill`
-  de ~20rem: cada tarjeta lleva muestra del color (`Muestra`/`MUESTRAS`, un
+  de ~20rem: cada tarjeta lleva muestra del color (`Muestra`/`ACABADOS`, un
   DATO como los pines de Contactos, no paleta de marca), "PLA Amarillo" y la
   marca debajo, el total grande y tres `Contador` con − / + y, debajo de CADA
   casilla, lo que tenía el mes anterior ("sep. 1"). La tarjeta donde se escribe
@@ -2126,6 +2126,10 @@ pasos, `ReorderControls`, formulario en `Dialog`.
 - ⚠️ **«Solo para esta opción» apunta a la `clave` local de la opción, no a su nombre.** Por
   eso `OpcionEdit` lleva `clave`: renombrar la opción no desconecta el campo y borrarla
   frena el guardado. El nombre se resuelve en `aGuardar`.
+- **Tipo «Color» (2026-12-26, shared 0.120.0):** solo existe en la edición; se guarda como
+  `LIST` + `swatches`. `ColoresEditor` completa el tono por el nombre (`tonoDeColor`) hasta
+  que el dueño lo toca a mano. La `Muestra` de los filamentos usa la misma tabla y solo
+  guarda acá los acabados con degradado.
 - Encargo desde productos: `ElegirProducto` pide los campos, avisa los que faltan y no
   bloquea. Los datos que la línea ya traía y la ficha dejó de pedir se conservan.
 - Un valor se vuelve enlace solo si es `http(s)` (`DatosDePersonalizacion`): lo escribió un

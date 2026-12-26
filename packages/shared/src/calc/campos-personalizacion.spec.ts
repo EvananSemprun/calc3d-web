@@ -115,6 +115,21 @@ describe('contrato de los campos de una ficha', () => {
   const vale = (customFields: unknown) => StoreProductUpdateSchema.safeParse({ customFields }).success;
   const base = { id: 'a', label: 'Color 1', type: 'LIST', options: ['Rojo'], required: true };
 
+  it('una lista puede llevar el tono de sus colores, y no cambia lo que se pide ni lo que se guarda', () => {
+    const deColor = { ...base, options: ['Rojo', 'Galaxia'], swatches: { Rojo: '#c62828' } };
+    expect(vale([deColor])).toBe(true);
+    const [publicado] = camposPublicables({ custom: true, customFields: [deColor] });
+    expect(publicado.swatches).toEqual({ Rojo: '#c62828' });
+    expect(revisarCampos([publicado], {}, { a: 'Galaxia' })).toEqual({
+      errores: {},
+      datos: [{ campo: 'Color 1', valor: 'Galaxia' }],
+    });
+  });
+
+  it('una lista ya cargada, sin tonos, sale igual que antes', () => {
+    expect(camposPublicables({ custom: true, customFields: [base] })[0]).not.toHaveProperty('swatches');
+  });
+
   it('acepta los tres tipos y no inventa campos cuando no vienen', () => {
     expect(vale([...INFINITO, CANCION])).toBe(true);
     expect(StoreProductUpdateSchema.parse({})).not.toHaveProperty('customFields');
@@ -130,6 +145,8 @@ describe('contrato de los campos de una ficha', () => {
     ['dos campos con el mismo nombre', [base, { ...base, id: 'b', label: 'color 1' }]],
     ['dos campos con el mismo id', [base, { ...base, label: 'Color 2' }]],
     ['demasiados campos', Array.from({ length: 13 }, (_, i) => ({ ...base, id: `${i}`, label: `C${i}` }))],
+    ['tono que no es un color', [{ ...base, swatches: { Rojo: 'url(//malo.com)' } }]],
+    ['tono de un color que no está', [{ ...base, swatches: { Verde: '#2e7d32' } }]],
   ])('rechaza: %s', (_c, campos) => {
     expect(vale(campos)).toBe(false);
   });

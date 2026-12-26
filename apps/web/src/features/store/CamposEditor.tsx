@@ -1,31 +1,39 @@
 import { useState } from 'react';
 import { ChevronDown, Plus, Trash2 } from 'lucide-react';
-import { STORE_MAX_CUSTOM_FIELDS, type StoreCustomFieldType } from '@calc3d/shared';
+import { STORE_MAX_CUSTOM_FIELDS } from '@calc3d/shared';
 import { Badge, Button, Field, FieldGrid, Input, NumberInput, Select, Switch, Textarea } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { moveItem } from './api';
+import { ColoresEditor } from './ColoresEditor';
 import {
+  cambiarTipo,
   campoVacio,
   opcionesElegibles,
   renglones,
   type CampoEnEdicion,
   type GrupoConClaves,
+  type TipoEnEdicion,
 } from './campos-en-edicion';
 import { ReorderControls } from './ReorderControls';
 
 /** La tienda reconoce estos productos por el texto de la opción: «Hasta 6 nombres». */
 const PIDE_NOMBRES = /\d+\s+nombres?\b/i;
 
-const TIPOS: Record<StoreCustomFieldType, string> = {
+const TIPOS: Record<TipoEnEdicion, string> = {
   TEXT: 'Texto corto',
   LINK: 'Enlace',
   LIST: 'Lista de opciones',
+  COLOR: 'Color',
 };
 
 function resumenDeTipo(c: CampoEnEdicion): string {
   if (c.type === 'LIST') {
     const n = renglones(c.opciones).length;
     return `Lista · ${n} ${n === 1 ? 'opción' : 'opciones'}`;
+  }
+  if (c.type === 'COLOR') {
+    const n = c.colores.filter((x) => x.nombre.trim()).length;
+    return `Color · ${n} ${n === 1 ? 'opción' : 'opciones'}`;
   }
   return c.type === 'TEXT' && c.maxLength > 0 ? `Texto · hasta ${c.maxLength}` : TIPOS[c.type];
 }
@@ -128,7 +136,7 @@ export function CamposEditor({
                   <Field label="Tipo de campo">
                     <Select
                       value={c.type}
-                      onChange={(e) => set(c.id, { type: e.target.value as StoreCustomFieldType })}
+                      onChange={(e) => set(c.id, cambiarTipo(c, e.target.value as TipoEnEdicion))}
                     >
                       {Object.entries(TIPOS).map(([valor, texto]) => (
                         <option key={valor} value={valor}>
@@ -176,6 +184,9 @@ export function CamposEditor({
                     </Select>
                   </Field>
                 </FieldGrid>
+                {c.type === 'COLOR' && (
+                  <ColoresEditor colores={c.colores} onChange={(colores) => set(c.id, { colores })} />
+                )}
                 {c.type === 'LIST' && (
                   <Field label="Opciones de la lista" hint="Una por renglón, en el orden en que se muestran.">
                     <Textarea
