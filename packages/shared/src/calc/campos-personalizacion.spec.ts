@@ -2,6 +2,7 @@ import { StoreCustomFieldSchema, StoreProductUpdateSchema, type StoreCustomField
 import {
   camposConOpcionPerdida,
   camposPublicables,
+  OTRO_COLOR,
   revisarCampos,
   tieneCampos,
 } from './campos-personalizacion';
@@ -51,6 +52,20 @@ describe('revisarCampos', () => {
 
   it('una opción que no está en la lista no vale', () => {
     expect(revisarCampos(INFINITO, {}, { ...COMPLETO, color: 'Verde' }).errores).toHaveProperty('color');
+  });
+
+  it.each([
+    ['5 colores', 5, {}, true],
+    ['4 colores', 4, {}, false],
+    ['5 opciones que no son colores', 5, undefined, false],
+  ])('«Otro color» con %s', (_c, n, swatches, vale) => {
+    const options = ['Rojo', 'Azul', 'Verde', 'Negro', 'Blanco'].slice(0, n);
+    const lista = [campo({ id: 'c', label: 'Color', type: 'LIST', options, swatches })];
+    const r = revisarCampos(lista, {}, { c: OTRO_COLOR });
+    expect(r.datos).toEqual(vale ? [{ campo: 'Color', valor: 'Otro color (por consultar)' }] : []);
+    expect('c' in r.errores).toBe(!vale);
+    // Solo ese texto exacto: el endpoint es público.
+    expect(revisarCampos(lista, {}, { c: `${OTRO_COLOR} gratis` }).errores).toHaveProperty('c');
   });
 
   it('un salto de línea no puede fingir otro renglón del pedido', () => {

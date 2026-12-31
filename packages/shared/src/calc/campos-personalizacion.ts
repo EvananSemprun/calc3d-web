@@ -17,6 +17,16 @@ export interface DatoDePersonalizacion {
 /** Tope de un enlace: los de canciones llevan parámetros largos, pero no infinitos. */
 export const LARGO_DE_ENLACE = 500;
 
+/** Hasta cuántos colores se muestran todos; con más, la tienda usa una lista. */
+export const TOPE_DE_COLORES = 4;
+/** Lo que se guarda al pedir un color que no está en la lista. */
+export const OTRO_COLOR = 'Otro color (por consultar)';
+
+/** Un campo de color con más de `TOPE_DE_COLORES` acepta también «Otro color». */
+export function admiteOtroColor(c: Pick<StoreCustomField, 'type' | 'options' | 'swatches'>): boolean {
+  return c.type === 'LIST' && !!c.swatches && c.options.length > TOPE_DE_COLORES;
+}
+
 /**
  * Un renglón limpio: sin saltos ni caracteres invisibles. Con un salto, el cliente podría
  * escribir algo que en el pedido se lee como otro dato («Pagado: sí»).
@@ -60,7 +70,8 @@ function revisarUno(c: StoreCustomField, crudo: string | undefined): { valor: st
   const valor = limpiarDato(crudo ?? '');
   if (!valor) return { valor, error: c.required ? `Falta «${c.label}»` : undefined };
   if (c.type === 'LIST') {
-    return c.options.includes(valor) ? { valor } : { valor, error: `Elige «${c.label}» de la lista` };
+    const vale = c.options.includes(valor) || (valor === OTRO_COLOR && admiteOtroColor(c));
+    return vale ? { valor } : { valor, error: `Elige «${c.label}» de la lista` };
   }
   if (c.type === 'LINK') {
     const enlace = enlaceValido(valor);
